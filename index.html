@@ -712,6 +712,15 @@ async function restoreRun(){try{const lr=await load('liverun');
 let run=lsGet('run');
 function beep(n=2){try{actx=actx||new AudioContext();for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);const t=actx.currentTime+i*.28;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.24)}}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
 function say(t){if(voice&&tts)tts.speak(t).catch(()=>{})}
+function warmList(plan){const A=new Set();(plan.exercises||[]).forEach(x=>areasOf(x.name).forEach(a=>A.add(a)));const z=(plan.exercises||[]).map(x=>x.zone||'').join(' ');
+ const legs=A.has('legs')||/Legs/.test(z),upper=['chest','back','shoulders','arms'].some(a=>A.has(a))||/Back|Upper/.test(z);
+ const W=(name,cue)=>({name,cue,sec:60});
+ const march=W('March in place or easy bike','Get the blood moving, easy pace'),fin=W('Hip flexor + hamstring stretch','30 seconds each side, slow breaths, no bouncing');
+ const sq=W('Bodyweight squats','Slow, sit back, 10 to 15 reps'),swing=W('Leg swings','Front to back, 10 each leg, hold on for balance'),lunge=W('Walking lunges','Long steps, chest tall, 5 each leg');
+ const arm=W('Arm circles','Small to big, both directions. Keep the right shoulder easy'),cat=W('Cat-cow + thoracic rotations','On hands and knees, slow and controlled'),wall=W('Wall slides','Back flat on the wall, slide arms up only as far as is comfortable');
+ const mid=legs&&upper?[sq,lunge,arm]:legs?[swing,sq,lunge]:upper?[arm,cat,wall]:[W('Hip circles','Hands on hips, big slow circles both ways'),sq,arm];
+ return [march,...mid,fin]}
+function nextWarm(){run.wi++;if(run.wi>=run.warm.length){run.phase='ready';beep(2);const e=cur();say('Warm-up done. First up, '+(e?e.name:''))}else{run.wEnd=Date.now()+run.warm[run.wi].sec*1000;beep(1);say(run.warm[run.wi].name)}lsSet('run',run);renderRun()}
 function startRun(slot){
  if(run){if(run.slot===slot){run.hidden=false;lsSet('run',run);renderRun()}else toast('Finish or end the workout that’s running first');return}
  const plan=st.plan[slot];if(!plan)return;
@@ -748,7 +757,9 @@ function act(a){
  else if(a.startsWith('ck-sleep-')){run.ck.sleep=a.slice(9)}
  else if(a.startsWith('ck-sore-')){const z=a.slice(8),ss=run.ck.sore;const k=ss.indexOf(z);if(z==='none')run.ck.sore=[];else if(k>=0)ss.splice(k,1);else ss.push(z)}
  else if(a==='ck-go'){applyCheck();run.phase='pray'}
- else if(a==='amen'){run.phase='ready';run.start=Date.now();say('Punched in. First up, '+e.name)}
+ else if(a==='amen'){run.start=Date.now();run.warm=warmList(run.plan);run.wi=0;run.wEnd=Date.now()+run.warm[0].sec*1000;run.phase='warm';say('Warm up first. '+run.warm[0].name)}
+ else if(a==='wnext'){nextWarm();return}
+ else if(a==='wskip'){run.phase='ready';if(e)say('First up, '+e.name)}
  else if(a==='shuffle'){shuffleRest();return}
  else if(a.startsWith('swap-')){shuffleRest(+a.slice(5));return}
  else if(a==='hide'){run.hidden=true;lsSet('run',run);renderRun();renderToday();scrollTo(0,0);return}
@@ -808,6 +819,7 @@ function renderRun(){
   <p class="sub" style="margin:0">Anything sore?</p><div class="chips"><button class="chip ${!ck.sore.length?'on':''}" data-r="ck-sore-none">Nothing</button>${so.map(z=>`<button class="chip ${ck.sore.includes(z)?'on':''}" data-r="ck-sore-${z}">${z[0].toUpperCase()+z.slice(1)}</button>`).join('')}</div>
   <button class="btn red big" data-r="ck-go">Next</button>`}
  else if(run.phase==='pray')main=`${run.cknote?`<p style="font-weight:700;margin:4px 0 0">${esc(run.cknote)}</p>`:''}<div class="exname" style="font-size:26px">Before you start</div><p class="pray">${esc(PRAYERS[run.slot]||PRAYERS.am)}</p><button class="btn red big" data-r="amen">Amen · Let’s go</button>`;
+ else if(run.phase==='warm'){const w=run.warm[run.wi];main=`<div class="sub">5-minute warm-up · ${run.wi+1} of ${run.warm.length}</div><div class="exname">${esc(w.name)}</div><p class="sub" style="margin:4px 0">${esc(w.cue)}</p><div class="clock rest" id="wc">${mmss(run.wEnd-Date.now())}</div><div class="dots">${run.warm.map((_,k)=>`<i class="${k<run.wi?'f':''}"></i>`).join('')}</div><button class="btn blue big" data-r="wnext">${run.wi<run.warm.length-1?'Next stretch':'Done · start workout'}</button><div style="height:8px"></div><button class="btn ghost" data-r="wskip">Skip warm-up</button>`}
  else if(run.phase==='confirm')main=`<div class="exname">End without saving?</div><p class="sub">Your sets from this workout will be thrown out. To keep them, tap Punch out instead.</p><button class="btn big" data-r="keep">Keep going</button><div style="height:10px"></div><button class="btn red big" data-r="finish">Punch out and save</button><div style="height:10px"></div><button class="btn ghost big" data-r="discard">Discard workout</button>`;
  else if(run.phase==='done'){const pend=pendingList();main=pend.length?`<div class="exname">Not done yet</div><p class="sub" style="margin:0 0 8px">Tap one to go back to it. Skipped exercises don’t count against you.</p>${pend.map(({x,i})=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px"><button class="btn ghost big" data-r="goto-${i}" style="text-align:left">${esc(x.name)}<span class="sub" style="font-size:14px;display:block;font-weight:400">${esc(x.sets)} × ${esc(x.reps)}${x.weight?' · '+esc(x.weight)+' lb':''}</span></button><button class="btn ghost" data-r="swap-${i}" ${run.shuffling?'disabled':''} style="min-width:76px">Swap</button></div>`).join('')}<button class="btn blue big" data-r="shuffle" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle all of these'}</button><div style="height:14px"></div>`:'';main+=`<div class="exname">${pend.length?'Or wrap it up':'All exercises done'}</div>${run.plan.finisher?`<p>${esc(run.plan.finisher)}</p>`:''}<button class="btn red big" data-r="finish">Punch out</button>`}
  else{
@@ -841,6 +853,7 @@ function tick(){
  const tb=$('#tb');if(tb){tb.firstChild.style.width=Math.min(100,el/(min*600))+'%';tb.classList.toggle('warn',el>min*60000)}
  const tl=$('#tl');if(tl){const done=run.i/run.plan.exercises.length,time=el/(min*60000);tl.textContent=Math.max(0,Math.round(min-el/60000))+' min left · '+(time>done+.15?'a bit behind, keep rests tight':'on pace')}
  const ec=$('#ec');if(ec&&run.log[run.i].start)ec.textContent=mmss(Date.now()-run.log[run.i].start);
+ if(run.phase==='warm'){const wc=$('#wc');if(wc)wc.textContent=mmss(run.wEnd-Date.now());if(Date.now()>=run.wEnd)nextWarm()}
  if(run.phase==='rest'){const left=run.restEnd-Date.now(),rc=$('#rc');if(rc)rc.textContent=mmss(left);if(left<=0){run.phase='work';beep(2);say('Rest over. Set '+(run.log[run.i].sets.length+1));lsSet('run',run);renderRun()}}
 }
 setInterval(tick,250);
