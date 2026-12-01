@@ -524,7 +524,35 @@ Return ONLY JSON: {"frames":[{"label":"","joints":{"head":[0,0],"shoulder":[0,0]
  return fr;
 }
 
+/* ---------- picture how-to (free-exercise-db, public domain) ---------- */
+const EXIMG='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const ALIAS={'leg press':'Leg Press','leg extension':'Leg Extensions','lat pulldown':'Wide-Grip Lat Pulldown','seated cable row':'Seated Cable Rows','seated row':'Seated Cable Rows','hip abduction':'Thigh Abductor','hip adduction':'Thigh Adductor','face pull':'Face Pull','cable face pull':'Face Pull','pallof press':'Pallof Press','cable pallof press':'Pallof Press','machine chest press':'Leverage Chest Press','chest press':'Leverage Chest Press','plank':'Plank','rope triceps pushdown':'Triceps Pushdown - Rope Attachment','cable triceps pushdown':'Triceps Pushdown','triceps pushdown':'Triceps Pushdown','lateral raise':'Side Lateral Raise','cable lateral raise':'Cable Seated Lateral Raise','bodyweight squat':'Bodyweight Squat','push up':'Pushups','push up knees ok':'Pushups','reverse lunge':'Crossover Reverse Lunge','walking lunge':'Bodyweight Walking Lunge','hamstring stretch':'Hamstring Stretch','hip flexor stretch':'Kneeling Hip Flexor','hip flexor hamstring stretch':'Kneeling Hip Flexor',"child s pose":"Child's Pose",'glute bridge':'Butt Lift (Bridge)','shoulder press':'Leverage Shoulder Press','seated dumbbell shoulder press':'Dumbbell Shoulder Press','incline dumbbell press':'Incline Dumbbell Press','dumbbell curl':'Dumbbell Bicep Curl','rear delt fly':'Reverse Flyes','calf raise':'Standing Calf Raises','farmer carry':"Farmer's Walk",'cable kneeling crunch':'Cable Crunch','hanging knee raise':'Hanging Leg Raise','bike or incline walk':'Bicycling, Stationary','bike intervals':'Bicycling, Stationary','romanian deadlift':'Romanian Deadlift','goblet squat':'Goblet Squat','smith machine squat':'Smith Machine Squat','cable pull through':'Pull Through','leg curl':'Seated Leg Curl','arm circles':'Arm Circles','cat cow thoracic rotations':'Cat Stretch','dead bug':'Dead Bug','barbell bench press':'Barbell Bench Press - Medium Grip','bench press':'Barbell Bench Press - Medium Grip','hack squat':'Hack Squat'};
+const nrm=t=>String(t||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').replace(/\b(\w+?)s\b/g,'$1').trim();
+let exLibP=null;
+function exLib(){return exLibP=exLibP||fetch('exercises-lite.json').then(r=>r.json()).catch(e=>{exLibP=null;throw e})}
+function exMatch(lib,name){const by={};lib.forEach(x=>by[x.n.toLowerCase()]=x);
+ exMatch.al=exMatch.al||Object.fromEntries(Object.entries(ALIAS).map(([k,v])=>[nrm(k),v]));const AL=exMatch.al;
+ const k=nrm(name),a=AL[k]||AL[nrm(String(name).replace(/\(.*?\)/,''))];if(a&&by[a.toLowerCase()])return by[a.toLowerCase()];
+ const ex=lib.find(x=>nrm(x.n)===k);if(ex)return ex;
+ const q=new Set(k.split(' ').filter(w=>w.length>2));if(!q.size)return null;let best=null,bs=0;
+ for(const x of lib){const t=new Set(nrm(x.n).split(' ').filter(w=>w.length>2));let hit=0;q.forEach(w=>{if(t.has(w))hit++});const sc=hit/Math.max(q.size,t.size)+(hit===q.size?.25:0);if(sc>bs){bs=sc;best=x}}
+ return bs>=.6?best:null}
+async function openHowLib(name,eq){
+ const box=$('#howin'),yt='https://www.youtube.com/results?search_query='+encodeURIComponent(name+' proper form how to');
+ const shell=inner=>{box.innerHTML=`<div class="shead"><h2>${esc(name)}</h2><button class="x" data-act="closehow" aria-label="Close">×</button></div>${eq?`<div class="sub">${esc(eq)}</div>`:''}${inner}
+ <a class="vid" href="${yt}" target="_blank" rel="noopener">${PLAY}Watch form videos</a><div class="sub" style="text-align:center">Opens YouTube</div>
+ <button class="btn ghost big" data-act="closehow" style="margin-top:16px">Close</button>`};
+ $('#how').classList.add('on');shell('<p class="busy">Loading pictures…</p>');
+ let x=null;try{x=exMatch(await exLib(),name)}catch(e){shell('<p class="sub">Pictures need a signal the first time. The video button still works.</p>');return}
+ if(!x){shell('<p class="sub">No picture guide for this one yet. The video button shows how it’s done.</p>');return}
+ const imgs=Array.from({length:Math.min(2,x.g)},(_,k)=>`<div class="frame"><img src="${EXIMG}${encodeURI(x.i)}/${k}.jpg" alt="${esc(x.n)} ${k?'end':'start'} position" loading="lazy" style="width:100%;border-radius:10px;display:block;background:#fff"><p><b>${k+1}</b>${k?'Finish':'Start'}</p></div>`).join('');
+ const inj=st.profile.injuries?`<h3>Your note</h3><p style="margin:0">Go light and stay in a pain-free range for your ${esc(st.profile.injuries.trim().toLowerCase())}. Stop if anything pinches.</p>`:'';
+ shell(`${imgs?`<div class="frames">${imgs}</div>`:''}${x.n.toLowerCase()!==String(name).toLowerCase()?`<div class="sub">Shown: ${esc(x.n)}</div>`:''}
+ ${x.m&&x.m.length?`<h3>Works</h3><p style="margin:0">${esc(x.m.join(', '))}</p>`:''}
+ ${x.s&&x.s.length?`<h3>Do it</h3><ol>${x.s.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:''}${inj}`);
+}
 async function openHow(name,eq){
+ if(!sample)return openHowLib(name,eq);
  const box=$('#howin'),key=name.toLowerCase().trim();
  const yt='https://www.youtube.com/results?search_query='+encodeURIComponent(name+' proper form how to');
  const draw=(h,msg)=>{box.innerHTML=`<div class="shead"><h2>${esc(name)}</h2><button class="x" data-act="closehow" aria-label="Close">×</button></div>
@@ -819,7 +847,7 @@ function renderRun(){
   <p class="sub" style="margin:0">Anything sore?</p><div class="chips"><button class="chip ${!ck.sore.length?'on':''}" data-r="ck-sore-none">Nothing</button>${so.map(z=>`<button class="chip ${ck.sore.includes(z)?'on':''}" data-r="ck-sore-${z}">${z[0].toUpperCase()+z.slice(1)}</button>`).join('')}</div>
   <button class="btn red big" data-r="ck-go">Next</button>`}
  else if(run.phase==='pray')main=`${run.cknote?`<p style="font-weight:700;margin:4px 0 0">${esc(run.cknote)}</p>`:''}<div class="exname" style="font-size:26px">Before you start</div><p class="pray">${esc(PRAYERS[run.slot]||PRAYERS.am)}</p><button class="btn red big" data-r="amen">Amen · Let’s go</button>`;
- else if(run.phase==='warm'){const w=run.warm[run.wi];main=`<div class="sub">5-minute warm-up · ${run.wi+1} of ${run.warm.length}</div><div class="exname">${esc(w.name)}</div><p class="sub" style="margin:4px 0">${esc(w.cue)}</p><div class="clock rest" id="wc">${mmss(run.wEnd-Date.now())}</div><div class="dots">${run.warm.map((_,k)=>`<i class="${k<run.wi?'f':''}"></i>`).join('')}</div><button class="btn blue big" data-r="wnext">${run.wi<run.warm.length-1?'Next stretch':'Done · start workout'}</button><div style="height:8px"></div><button class="btn ghost" data-r="wskip">Skip warm-up</button>`}
+ else if(run.phase==='warm'){const w=run.warm[run.wi];main=`<div class="sub">5-minute warm-up · ${run.wi+1} of ${run.warm.length}</div><div class="exname">${esc(w.name)}</div><p class="sub" style="margin:4px 0">${esc(w.cue)}</p><button class="how" data-act="howto" data-name="${esc(w.name)}" data-eq="">${PLAY}How to</button><div class="clock rest" id="wc">${mmss(run.wEnd-Date.now())}</div><div class="dots">${run.warm.map((_,k)=>`<i class="${k<run.wi?'f':''}"></i>`).join('')}</div><button class="btn blue big" data-r="wnext">${run.wi<run.warm.length-1?'Next stretch':'Done · start workout'}</button><div style="height:8px"></div><button class="btn ghost" data-r="wskip">Skip warm-up</button>`}
  else if(run.phase==='confirm')main=`<div class="exname">End without saving?</div><p class="sub">Your sets from this workout will be thrown out. To keep them, tap Punch out instead.</p><button class="btn big" data-r="keep">Keep going</button><div style="height:10px"></div><button class="btn red big" data-r="finish">Punch out and save</button><div style="height:10px"></div><button class="btn ghost big" data-r="discard">Discard workout</button>`;
  else if(run.phase==='done'){const pend=pendingList();main=pend.length?`<div class="exname">Not done yet</div><p class="sub" style="margin:0 0 8px">Tap one to go back to it. Skipped exercises don’t count against you.</p>${pend.map(({x,i})=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px"><button class="btn ghost big" data-r="goto-${i}" style="text-align:left">${esc(x.name)}<span class="sub" style="font-size:14px;display:block;font-weight:400">${esc(x.sets)} × ${esc(x.reps)}${x.weight?' · '+esc(x.weight)+' lb':''}</span></button><button class="btn ghost" data-r="swap-${i}" ${run.shuffling?'disabled':''} style="min-width:76px">Swap</button></div>`).join('')}<button class="btn blue big" data-r="shuffle" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle all of these'}</button><div style="height:14px"></div>`:'';main+=`<div class="exname">${pend.length?'Or wrap it up':'All exercises done'}</div>${run.plan.finisher?`<p>${esc(run.plan.finisher)}</p>`:''}<button class="btn red big" data-r="finish">Punch out</button>`}
  else{
