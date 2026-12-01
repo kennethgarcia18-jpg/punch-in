@@ -126,6 +126,7 @@ details.wu{font-size:14px;color:var(--mute);margin-top:6px}details.wu summary{cu
 .btn svg{width:18px;height:18px;flex:none}
 #how{position:fixed;inset:0;z-index:1000;isolation:isolate;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
 #how.on{display:flex}
+#auth{position:fixed;inset:0;z-index:900;background:var(--bg);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}#auth.on{display:flex}
 .sheet{background:var(--bg);color:var(--ink);width:100%;max-width:640px;max-height:88vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));border-top:var(--cb) solid var(--ink)}
 .sheet h2{font-size:26px}.sheet h3{font:700 16px var(--head);text-transform:var(--case);margin:16px 0 4px}
 .sheet ol,.sheet ul{margin:0;padding-left:22px}.sheet li{margin:4px 0}
@@ -186,7 +187,12 @@ body:has(#resume.on){padding-bottom:150px}
 <div id="run" role="dialog" aria-label="Workout in progress"></div>
 <div id="resume" role="status"></div>
 <div id="how" role="dialog" aria-modal="true" aria-label="Exercise how-to"><div class="sheet" id="howin"></div></div>
+<div id="auth" role="dialog" aria-modal="true" aria-label="Sign in"><div class="sheet" id="authin" style="border-radius:20px;margin:auto;max-width:420px"></div></div>
 <div id="toast" role="status"></div>
+<script src="supabase.js"></script>
+<script>
+window.PI_SB={url:"https://dxolmgbadysxjkwlrkjw.supabase.co",key:"sb_publishable_fSL2KwQJAT3vhylo8oBQ2g_Dk4ZDPNK"};
+</script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -222,8 +228,13 @@ let howto={};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)}
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem('pi_'+k))}catch(e){return null}};
 const lsSet=(k,v)=>{if(k==='run'&&v)v.saved=Date.now();try{localStorage.setItem('pi_'+k,JSON.stringify(v))}catch(e){}if(k==='run')syncRun(v)};
+const dirty=()=>lsGet('dirty')||{};
+function markDirty(k,on){const d=dirty();if(on)d[k]=1;else delete d[k];try{localStorage.setItem('pi_dirty',JSON.stringify(d))}catch(e){}}
 async function load(k){
- if(db&&uid){try{const s=await db.doc('data/users/'+uid+'/'+k).get();if(s.exists)return JSON.parse(JSON.stringify(s.data()))}catch(e){}}
+ if(db&&uid){
+  if(dirty()[k]){const l=lsGet(k);if(l!=null){save(k,l);return l}}
+  try{const s=await db.doc('data/users/'+uid+'/'+k).get();if(s.exists)return JSON.parse(JSON.stringify(s.data()));
+   const l=lsGet(k);if(l!=null&&k!=='liverun')save(k,l);return l}catch(e){}}
  return lsGet(k);
 }
 const chain={};
@@ -231,7 +242,8 @@ function save(k,v){
  lsSet(k,v);
  if(!(db&&uid))return;
  const body=JSON.parse(JSON.stringify(v));
- chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc('data/users/'+uid+'/'+k).set(body)).catch(e=>toast(e&&e.code==='quota_exceeded'?'Storage full: clear old history':'Sync failed, kept on this phone'));
+ markDirty(k,true);
+ chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc('data/users/'+uid+'/'+k).set(body)).then(()=>markDirty(k,false)).catch(e=>{if(navigator.onLine)toast(e&&e.code==='quota_exceeded'?'Storage full: clear old history':'Couldn’t back up, kept on this phone')});
 }
 async function askJSON(input,opts){
  if(!sample)throw new Error('AI is not available in this view');
@@ -689,7 +701,7 @@ function renderMe(){
  <div class="styles">${STYLES.map(x=>`<button class="sw ${(st.profile.style||'plate')===x.id?'on':''}" data-act="style" data-id="${x.id}" style="background:${x.bg};color:${x.ink}" aria-pressed="${(st.profile.style||'plate')===x.id}"><i>${x.c.map(c=>`<span style="background:${c}"></span>`).join('')}</i><b style="font-family:${x.f},sans-serif">${x.name}</b><small>${x.note}</small></button>`).join('')}</div></div>
  <div class="card"><h2>Coach voice</h2><p class="sub" style="margin-top:0">Beeps at the end of each rest. ${tts?'Voice can also read out each exercise.':'Spoken cues are not offered in this browser; beeps still work.'}</p>
  ${tts?`<label class="check" style="font-weight:400"><input type="checkbox" id="vo" ${voice?'checked':''}> Read exercises out loud</label>`:''}</div>
- <p class="sub">${db&&uid?'Saved privately to your Claude account, so phone and computer stay in sync.':'Saving on this device only.'}</p>`;
+ <div class="card"><h2>Account</h2>${sb&&uid?`<p style="margin:0 0 10px">Signed in as <b>${esc(acctEmail)}</b>. Your workouts back up to your account and sync to any phone you sign in on.</p><button class="btn ghost" data-act="signout">Sign out</button>`:sb?`<p class="sub" style="margin-top:0">Not signed in. Everything is saved on this phone only.</p><button class="btn red" data-act="signin">Sign in or create account</button>`:`<p class="sub" style="margin:0">${db&&uid?'Saved privately to your account.':'Saving on this device only.'}</p>`}</div>`;
 }
 
 /* ---------- run (time clock) ---------- */
@@ -841,6 +853,10 @@ document.addEventListener('click',ev=>{
  if(t.dataset.r){act(t.dataset.r);return}
  const a=t.dataset.act;if(!a)return;
  if(a==='equip')setEquip(t.dataset.v);
+ else if(a==='signin')showAuth();
+ else if(a==='signout'){sb.auth.signOut().finally(()=>{try{localStorage.removeItem('pi_noacct')}catch(e){}location.reload()})}
+ else if(a==='authgo')doAuth(t.dataset.mode);
+ else if(a==='authskip'){lsSet('noacct',1);$('#auth').classList.remove('on')}
  else if(a==='pmwhere')setPmWhere(t.dataset.v);
  else if(a==='shuffle'){if(run&&run.slot===t.dataset.slot)shuffleRest();else buildPlan(t.dataset.slot)}
  else if(a==='resume'){if(run){run.hidden=false;lsSet('run',run);renderRun()}}
@@ -932,6 +948,23 @@ async function planNextWeek(){
  try{const r=await sample(`Write a short, encouraging weekly wrap-up and plan for a man doing two gym sessions a day around a physical job (ADHD, body recomposition goal, Christian, likes direct talk). This week: ${W.ss.length} workouts on ${W.days} days, ${W.mins} minutes. Weight increases: ${W.ups.join('; ')||'none'}. Check-ins (sleep/sore): ${JSON.stringify(W.ss.map(s=>s.check).filter(Boolean))}. Groceries ${W.spent} of budget ${W.bud}. Body weight ${W.bw?W.bw.lb:'not logged'} (previous ${W.prev?W.prev.lb:'n/a'}).
 Give: one line on what went well, one line on what to fix, and 3 short bullet goals for next week. Plain text, under 90 words, no headings.`,{modelTier:'default'});wrapNote=r.text||''}
  catch(e){toast('Could not plan right now')}busy.wrap=false;renderProg()}
+let sb=null,acctEmail='';
+function sbDb(){return{doc(path){const key=path.split('/').slice(3).join('/');return{
+ async get(){const r=await sb.from('kv').select('value').eq('key',key).maybeSingle();if(r.error)throw r.error;return{exists:!!r.data,data:()=>r.data&&r.data.value}},
+ async set(v){const r=await sb.from('kv').upsert({user_id:uid,key,value:v,updated_at:new Date().toISOString()});if(r.error)throw r.error}}}}}
+function showAuth(msg){const A=$('#auth');A.classList.add('on');$('#authin').innerHTML=`<img class="logo" src="${document.querySelector('header .logo').src}" alt="" style="width:72px;height:72px;margin:0 auto 6px;display:block">
+ <h2 style="text-align:center">Punch In</h2><p class="sub" style="text-align:center;margin-top:0">Sign in so your workouts back up and follow you to a new phone.</p>
+ <label for="ae">Email</label><input id="ae" type="email" autocomplete="email" inputmode="email">
+ <label for="ap">Password</label><input id="ap" type="password" autocomplete="current-password" minlength="6">
+ ${msg?`<p style="color:var(--red);font-weight:700;margin:8px 0 0">${esc(msg)}</p>`:''}
+ <button class="btn red big" data-act="authgo" data-mode="in" style="margin-top:14px">Sign in</button>
+ <button class="btn ghost big" data-act="authgo" data-mode="up" style="margin-top:8px">Create account</button>
+ <button class="how" data-act="authskip" style="margin:14px auto 0;display:block">Use without an account (this phone only)</button>`}
+async function doAuth(mode){const e=$('#ae').value.trim(),p=$('#ap').value;if(!e||p.length<6){showAuth('Enter your email and a password of 6+ characters');return}
+ try{const r=mode==='up'?await sb.auth.signUp({email:e,password:p}):await sb.auth.signInWithPassword({email:e,password:p});
+  if(r.error)throw r.error;if(!r.data.session){showAuth('Check your email to confirm, then sign in');return}location.reload()}
+ catch(err){showAuth(/invalid/i.test(err.message||'')?'Wrong email or password':(err.message||'Could not sign in'))}}
+window.addEventListener('online',()=>{if(db&&uid)Object.keys(dirty()).forEach(k=>{const l=lsGet(k);if(l!=null)save(k,l)})});
 function renderAll(){renderToday();renderGym();renderMeals();renderProg();renderMe()}
 async function init(){
  voice=!!lsGet('voice');applyStyle(lsGet('style')||'plate');
@@ -944,6 +977,10 @@ async function init(){
  sample=s;tts=t;
  if(d&&u){try{uid=await u.id()}catch(e){uid=null}}
  db=uid?d:null;
+ if(!db&&!window.claude&&window.supabase&&window.PI_SB&&!/^__/.test(PI_SB.url)){
+  try{sb=window.supabase.createClient(PI_SB.url,PI_SB.key);const {data}=await sb.auth.getSession();
+   if(data&&data.session){uid=data.session.user.id;acctEmail=data.session.user.email||'';db=sbDb()}else if(!lsGet('noacct'))showAuth()}catch(e){sb=null}
+ }
  if(db){
   const keys=['profile','gym','finance','meals','history','plan-'+today(),'howto','body','photos'];
   const vals=await Promise.all(keys.map(load));
