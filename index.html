@@ -683,19 +683,104 @@ function renderMeals(){
  <p class="sub">This budget and your grocery trips are kept in the shared finance record the finance app will read and set.</p></div>
  <div class="card"><h2>This week's meal plan</h2>
  <button class="btn blue big" data-act="meals" ${busy.meals||!m?'disabled':''}>${busy.meals?'Planning meals…':mp&&mp.week===wk?'Rebuild meal plan':'Build meal plan + grocery list'}</button>
- ${!sample?'<p class="sub">Meal planning isn’t in this version.</p>':''}
+ 
  ${mp?mealPlanHTML(mp):''}</div>`;
 }
 function mealPlanHTML(mp){
  const groups={};(mp.groceries||[]).forEach((g,i)=>{(groups[g.section||'Other']=groups[g.section||'Other']||[]).push([g,i])});
- return `<p class="sub">Week of ${esc(mp.week)} · est. groceries <b class="num">${money(mp.totalCost)}</b></p>
+ const tg=mp.target,cb=Math.ceil((+mp.totalCost||0)/5)*5,bud0=+st.finance.weeklyGroceryBudget||0;
+ return `<p style="margin:8px 0 4px">Week of ${esc(mp.week)} · food cost <b class="num">${money(mp.totalCost)}</b> a week${mp.store?` <span class="sub">(first store trip about ${money(mp.store)})</span>`:''}</p>
+ ${mp.daily&&tg?`<p class="sub num" style="margin:0 0 6px">Each day: <b>${mp.daily.k} kcal</b> · ${mp.daily.p}P / ${mp.daily.c}C / ${mp.daily.f}F &nbsp;(target ${tg.kcal} · ${tg.protein}P / ${tg.carbs}C / ${tg.fat}F)</p>`:''}
+ ${cb?`<div class="row" style="margin:4px 0 8px"><button class="btn ${bud0===cb?'ghost':'red'}" data-act="setbud" data-v="${cb}" ${bud0===cb?'disabled':''}>${bud0===cb?'Budget set to '+money(cb):'Use '+money(cb)+' as my weekly budget'}</button>${mp.auto?`<button class="btn ghost" data-act="meals">Different meals</button>`:''}</div>`:''}
  ${mp.prepDay?`<p><b>Prep:</b> ${esc(mp.prepDay)}</p>`:''}
  ${(mp.meals||[]).map(x=>`<div class="check" style="display:block"><b>${esc(x.slot)}</b> · ${esc(x.name)} <span class="sub">(${esc(x.days||'')})</span><br><span class="sub num">${esc(x.kcal)} kcal · ${esc(x.protein)}P / ${esc(x.carbs)}C / ${esc(x.fat)}F</span>${x.how?`<br><span class="sub">${esc(x.how)}</span>`:''}</div>`).join('')}
  <h3>Grocery list</h3>
  ${Object.keys(groups).map(sec=>`<p class="sub" style="margin:10px 0 0"><b>${esc(sec)}</b></p>`+groups[sec].map(([g,i])=>`<label class="check ${g.got?'done':''}" style="margin:0;font-weight:400"><input type="checkbox" data-g="${i}" ${g.got?'checked':''}><span class="grow">${esc(g.item)} <span class="sub">${esc(g.qty||'')}</span></span><span class="num sub">${money(g.cost)}</span></label>`).join('')).join('')}
  ${mp.notes?`<p class="sub">${esc(mp.notes)}</p>`:''}`;
 }
+/* ---------- built-in macro meal planner (no AI) ---------- */
+// Prices are typical US supermarket prices (Walmart / H-E-B style), estimates only.
+const FOODS={
+ chickB:{n:'Chicken breast',sec:'Meat',u:'g',per:100,k:120,p:23,c:0,f:2.6,pk:454,pkn:'1 lb pack',$:3.49,r:10},
+ chickT:{n:'Chicken thighs, boneless',sec:'Meat',u:'g',per:100,k:165,p:19,c:0,f:9.5,pk:454,pkn:'1 lb pack',$:2.99,r:10},
+ turkey:{n:'Ground turkey 93/7',sec:'Meat',u:'g',per:100,k:150,p:19,c:0,f:8,pk:454,pkn:'1 lb pack',$:4.98,r:10},
+ beef:{n:'Ground beef 90/10',sec:'Meat',u:'g',per:100,k:176,p:20,c:0,f:10,pk:454,pkn:'1 lb pack',$:5.98,r:10},
+ tuna:{n:'Tuna in water',sec:'Pantry',u:'can',per:1,k:100,p:22,c:0,f:1,pk:1,pkn:'5 oz can',$:1.18,r:1},
+ eggs:{n:'Eggs',sec:'Dairy & eggs',u:'egg',per:1,k:72,p:6.3,c:.4,f:4.8,pk:12,pkn:'dozen',$:3.49,r:1},
+ yog:{n:'Greek yogurt, plain nonfat',sec:'Dairy & eggs',u:'g',per:100,k:59,p:10,c:3.6,f:.4,pk:907,pkn:'32 oz tub',$:5.48,r:10},
+ milk:{n:'Milk 2%',sec:'Dairy & eggs',u:'cup',per:1,k:122,p:8,c:12,f:5,pk:16,pkn:'gallon',$:3.48,r:.5},
+ cheese:{n:'Shredded cheese',sec:'Dairy & eggs',u:'g',per:28,k:110,p:7,c:1,f:9,pk:226,pkn:'8 oz bag',$:2.78,r:7},
+ whey:{n:'Whey protein',sec:'Other',u:'scoop',per:1,k:120,p:24,c:3,f:1.5,pk:30,pkn:'2 lb tub, ~30 scoops',$:34.98,r:.5},
+ oats:{n:'Oats',sec:'Pantry',u:'g',per:40,k:150,p:5,c:27,f:3,pk:1190,pkn:'42 oz canister',$:4.98,r:10},
+ rice:{n:'White rice (dry)',sec:'Pantry',u:'g',per:45,k:160,p:3,c:36,f:0,pk:2268,pkn:'5 lb bag',$:3.98,r:5},
+ potato:{n:'Potatoes',sec:'Produce',u:'g',per:100,k:77,p:2,c:17,f:.1,pk:2268,pkn:'5 lb bag',$:3.98,r:25},
+ bread:{n:'Whole wheat bread',sec:'Pantry',u:'slice',per:1,k:80,p:4,c:14,f:1,pk:20,pkn:'loaf',$:2.98,r:1},
+ tort:{n:'Flour tortillas, large',sec:'Pantry',u:'tortilla',per:1,k:140,p:4,c:24,f:3.5,pk:10,pkn:'10 pack',$:2.48,r:1},
+ beans:{n:'Black beans',sec:'Pantry',u:'g',per:130,k:110,p:7,c:20,f:.5,pk:430,pkn:'15 oz can',$:.98,r:10},
+ veg:{n:'Frozen mixed veggies',sec:'Frozen',u:'g',per:90,k:60,p:3,c:12,f:0,pk:340,pkn:'12 oz bag',$:1.48,r:10},
+ broc:{n:'Frozen broccoli',sec:'Frozen',u:'g',per:90,k:30,p:2.5,c:6,f:0,pk:340,pkn:'12 oz bag',$:1.48,r:10},
+ banana:{n:'Bananas',sec:'Produce',u:'banana',per:1,k:105,p:1.3,c:27,f:.4,pk:1,pkn:'each',$:.27,r:1},
+ apple:{n:'Apples',sec:'Produce',u:'apple',per:1,k:95,p:.5,c:25,f:.3,pk:1,pkn:'each',$:.79,r:1},
+ pb:{n:'Peanut butter',sec:'Pantry',u:'g',per:16,k:95,p:3.5,c:3.5,f:8,pk:454,pkn:'16 oz jar',$:2.98,r:8},
+ oil:{n:'Olive oil',sec:'Pantry',u:'tbsp',per:1,k:120,p:0,c:0,f:14,pk:33,pkn:'16.9 oz bottle',$:6.98,r:.5},
+ salsa:{n:'Salsa',sec:'Pantry',u:'g',per:32,k:10,p:0,c:2,f:0,pk:454,pkn:'16 oz jar',$:2.48,r:16},
+};
+// roles: p = protein to scale, c = carbs to scale, f = fat to scale, x = fixed
+const MEALS={
+ breakfast:[
+  {name:'Protein oats',how:'Microwave oats with milk, stir in whey after, top with banana.',it:[['oats',80,'c'],['milk',1,'x'],['whey',1,'p'],['banana',1,'x']]},
+  {name:'Eggs & toast',how:'Scramble the eggs, toast the bread. 5 minutes.',it:[['eggs',4,'p'],['bread',2,'c'],['banana',1,'x']]},
+  {name:'Breakfast tacos',how:'Scramble eggs with cheese, wrap in warm tortillas with salsa.',it:[['eggs',3,'p'],['tort',2,'c'],['cheese',28,'f'],['salsa',32,'x']]}],
+ lunch:[
+  {name:'Chicken, rice & veggie bowl',how:'Batch cook: bake the chicken, cook the rice, steam the veggies. Pack in containers.',it:[['chickB',170,'p'],['rice',90,'c'],['veg',90,'x'],['oil',.5,'f']]},
+  {name:'Turkey taco bowl',how:'Brown the turkey with taco seasoning, serve over rice with beans, salsa and cheese.',it:[['turkey',170,'p'],['rice',75,'c'],['beans',130,'x'],['salsa',32,'x'],['cheese',14,'f']]}],
+ dinner:[
+  {name:'Chicken thighs, potatoes & broccoli',how:'Sheet pan: thighs and cubed potatoes with oil and seasoning, 425°F for 30 min. Steam the broccoli.',it:[['chickT',170,'p'],['potato',300,'c'],['broc',90,'x'],['oil',1,'f']]},
+  {name:'Beef & potato skillet',how:'Brown the beef, add diced potatoes and veggies, cover and cook 15 min.',it:[['beef',150,'p'],['potato',300,'c'],['veg',90,'x']]},
+  {name:'Turkey rice skillet',how:'Brown the turkey, stir in cooked rice, beans and salsa. Top with cheese.',it:[['turkey',170,'p'],['rice',75,'c'],['beans',130,'x'],['salsa',32,'x'],['cheese',14,'x']]}],
+ shake:[{name:'Post-workout shake',how:'Blend or shake right after the afternoon workout.',it:[['whey',1,'x'],['milk',1.5,'x'],['banana',1,'x']]}],
+ snack:[
+  {name:'Greek yogurt + peanut butter',how:'Stir peanut butter into the yogurt.',it:[['yog',200,'p'],['pb',16,'f']]},
+  {name:'Apple + peanut butter',how:'Slice the apple, dip.',it:[['apple',1,'x'],['pb',32,'f']]},
+  {name:'Tuna snack',how:'Tuna on toast with a little salsa.',it:[['tuna',1,'p'],['bread',1,'x'],['salsa',16,'x']]}]};
+const SLOTN={breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',shake:'After PM workout',snack:'Evening snack'};
+function mealTot(items){const t={k:0,p:0,c:0,f:0};items.forEach(([k,a])=>{const F=FOODS[k],q=a/F.per;t.k+=F.k*q;t.p+=F.p*q;t.c+=F.c*q;t.f+=F.f*q});return t}
+function dayTot(day){const t={k:0,p:0,c:0,f:0};Object.values(day).forEach(m=>{const x=mealTot(m.it);for(const z in t)t[z]+=x[z]});return t}
+function rnd(k,v){const r=FOODS[k].r||1;return Math.max(r,Math.round(v/r)*r)}
+function solveDay(day,T){
+ const scale=(role,fac,lo,hi)=>Object.values(day).forEach(m=>m.it.forEach(x=>{if(x[2]===role){x[3]=x[3]||x[1];x[1]=rnd(x[0],Math.min(x[3]*hi,Math.max(x[3]*lo,x[1]*fac)))}}));
+ for(let i=0;i<4;i++){
+  let t=dayTot(day),pp=0;Object.values(day).forEach(m=>m.it.forEach(([k,a,r])=>{if(r==='p'){const F=FOODS[k];pp+=F.p*a/F.per}}));
+  if(pp>0)scale('p',Math.max(.5,1+(T.protein-t.p)/pp),.6,1.8);
+  t=dayTot(day);let fp=0;Object.values(day).forEach(m=>m.it.forEach(([k,a,r])=>{if(r==='f'){const F=FOODS[k];fp+=F.f*a/F.per}}));
+  if(fp>0)scale('f',Math.max(0,1+(T.fat-t.f)/fp),0,3);
+  t=dayTot(day);let ck=0;Object.values(day).forEach(m=>m.it.forEach(([k,a,r])=>{if(r==='c'){const F=FOODS[k];ck+=F.k*a/F.per}}));
+  if(ck>0)scale('c',Math.max(.3,1+(T.kcal-t.k)/ck),.4,2.6);
+ }
+ return dayTot(day);
+}
+function amt(k,a){const F=FOODS[k];if(F.u==='g')return a+' g '+F.n.toLowerCase();if(F.u==='cup')return a+' cup'+(a>1?'s':'')+' '+F.n.toLowerCase();if(F.u==='tbsp')return a+' tbsp '+F.n.toLowerCase();if(F.u==='can')return a+' can '+F.n.toLowerCase();return a+' '+(a>1?F.u+'s':F.u)+(['scoop','slice'].includes(F.u)?' '+F.n.toLowerCase().replace(' (dry)',''):'')}
+function builtInMeals(){
+ const m=macros(st.profile);if(!m)return null;
+ const bad=String(st.profile.food||'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['and','the','not','dont','like','hate','allergic','allergy','food','foods','eat','can','any','too','much'].includes(w));
+ const ok=t=>!t.it.some(([k])=>bad.some(w=>FOODS[k].n.toLowerCase().includes(w.replace(/s$/,''))));
+ const combo=((st.meals&&st.meals.combo)||0)+1,pick=(slot,o)=>{const L=MEALS[slot].filter(ok);if(!L.length)return null;return JSON.parse(JSON.stringify(L[(combo+o)%L.length]))};
+ const day={};[['breakfast',0],['lunch',1],['dinner',0],['shake',0],['snack',2]].forEach(([s,o])=>{const x=pick(s,o);if(x)day[s]=x});
+ if(day.lunch&&day.dinner&&day.lunch.it[0][0]===day.dinner.it[0][0]){const L=MEALS.dinner.filter(ok);const alt=L.find(d=>d.it[0][0]!==day.lunch.it[0][0]);if(alt)day.dinner=JSON.parse(JSON.stringify(alt))}
+ const T={kcal:m.kcal,protein:m.protein,fat:m.fat,carbs:m.carbs},t=solveDay(day,T);
+ const wk={};Object.values(day).forEach(x=>x.it.forEach(([k,a])=>{wk[k]=(wk[k]||0)+a*7}));
+ let used=0,store=0;const groceries=Object.keys(wk).map(k=>{const F=FOODS[k],need=wk[k],packs=Math.ceil(need/F.pk-1e-9),u=need/F.pk*F.$;used+=u;store+=packs*F.$;
+  const last=F.pk/(need/7);return{item:F.n,qty:(F.pk===1?Math.ceil(need)+' '+F.u+(Math.ceil(need)>1?'s':''):packs+' × '+F.pkn)+(last>=10.5?' · lasts ~'+Math.round(last/7*10)/10+' wks':''),cost:Math.round(u*100)/100,section:F.sec,store:packs*F.$}});
+ const order=['Meat','Produce','Dairy & eggs','Frozen','Pantry','Other'];groceries.sort((a,b)=>order.indexOf(a.section)-order.indexOf(b.section));
+ const meals=Object.entries(day).map(([s,x])=>{const q=mealTot(x.it);return{slot:SLOTN[s],name:x.name,days:'every day',kcal:Math.round(q.k),protein:Math.round(q.p),carbs:Math.round(q.c),fat:Math.round(q.f),how:x.it.map(([k,a])=>amt(k,a)).join(' · ')+'. '+x.how}});
+ const batch=[day.lunch&&day.lunch.name,day.dinner&&day.dinner.name].filter(Boolean);
+ return{week:weekKey(),auto:true,combo,meals,groceries,totalCost:Math.round(used*100)/100,store:Math.round(store*100)/100,
+  daily:{k:Math.round(t.k),p:Math.round(t.p),c:Math.round(t.c),f:Math.round(t.f)},target:T,
+  prepDay:'Sunday: cook 4 days of '+batch.join(' and ')+'. Wednesday night: cook the other 3 days. Breakfast, shake and snack take 5 minutes each day.',
+  notes:'Prices are typical supermarket estimates. Your weekly food cost counts only what you eat; things like whey, oil and peanut butter last longer than a week, so some store trips cost more and some less.'};
+}
 async function buildMeals(){
+ if(!sample){const r=builtInMeals();if(r){st.meals=r;save('meals',st.meals);renderMeals();toast('Meal plan ready · about '+money(r.totalCost)+' a week')}return}
  const m=macros(st.profile);if(!m)return;
  const bud=+st.finance.weeklyGroceryBudget||0;
  busy.meals=true;renderMeals();
@@ -707,7 +792,7 @@ Food notes / dislikes / allergies: ${st.profile.food||'none given'}.
 ADHD friendly: few recipes, repeat them across days, batch-prep once (Sunday) plus one mid-week top-up, breakfast that is quick before the morning workout, a lunch that packs for work, a post-workout snack for the afternoon session.
 Each meal's macros are per serving; the day's meals together should land near the daily targets.
 Return ONLY JSON: {"prepDay":"one or two sentence prep plan","meals":[{"slot":"Breakfast","name":"","days":"Mon-Sun","kcal":0,"protein":0,"carbs":0,"fat":0,"how":"one sentence"}],"groceries":[{"item":"","qty":"","cost":0,"section":"Meat|Produce|Dairy & eggs|Pantry|Frozen|Other"}],"totalCost":0,"notes":"how it fits the budget, or what to change"}
-Keep totalCost at or under the budget; if that is impossible, get as close as you can and say so in notes.`,{modelTier:'default'});
+Plan to hit the daily macros first. Then price every grocery item and total the real cost in totalCost; the budget is only a reference, so say in notes how the cost compares to it.`,{modelTier:'default'});
   if(!r||!Array.isArray(r.meals))throw new Error('No plan returned');
   r.week=weekKey();r.totalCost=+r.totalCost||(r.groceries||[]).reduce((a,g)=>a+(+g.cost||0),0);
   st.meals=r;save('meals',st.meals);
