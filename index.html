@@ -660,6 +660,14 @@ Return ONLY JSON: {"equipment":[{"name":"","type":"machine|free weights|cardio|b
 }
 
 /* ---------- Meals ---------- */
+const USDA={m:{y:[73.5,91.6,111.8],o:[64.8,86.4,103.4]},f:{y:[58.2,77.2,98.5],o:[54.5,73.0,91.0]}};
+function budgetTiers(){const p=st.profile,m=macros(p);if(!m)return null;const a=+p.age||35,g=p.sex==='female'?'f':'m',t=USDA[g][a>50?'o':'y'];
+ const ref=g==='f'?(a>50?1800:2000):(a>50?2400:2600),sc=Math.max(.8,Math.min(1.4,m.kcal/ref)),extra=Math.max(0,m.protein-(g==='f'?75:100))*7*.02;
+ const r=v=>Math.round((v*sc+extra)/5)*5;
+ return{m,tiers:[['Tight',r(t[0]),'Rice, beans, oats, eggs, chicken thighs, frozen veggies. Batch cook most meals.'],['Recommended',r(t[1]),'Solid protein at every meal, fresh fruit and veggies, a few time-savers.'],['Comfortable',r(t[2]),'Leaner cuts, more variety, more ready-to-eat options.']]}}
+function budgetHTML(bud){const B=budgetTiers();if(!B)return '<p class="sub" style="margin-top:0">Add your weight, height and age in Me to get a suggested budget.</p>';
+ const cur=B.tiers.find(t=>t[1]===bud);
+ return `<p class="sub" style="margin:0 0 8px">Suggested for your <b>${B.m.kcal} kcal</b> and <b>${B.m.protein} g protein</b> a day:</p><div class="chips" style="margin:0 0 6px">${B.tiers.map(([n,v])=>`<button class="chip ${bud===v?'on':''}" data-act="setbud" data-v="${v}" aria-pressed="${bud===v}">${n} · $${v}</button>`).join('')}</div><p class="sub" style="font-size:13px;margin:0 0 12px">${esc((cur||B.tiers[1])[2])} Based on the USDA 2026 food-cost plans for your age, adjusted for your calories and protein. Covers your own food only.</p>`}
 function renderMeals(){
  const m=macros(st.profile),f=st.finance,wk=weekKey();
  const spent=f.spends.filter(s=>s.week===wk).reduce((a,s)=>a+(+s.amount||0),0),bud=+f.weeklyGroceryBudget||0;
@@ -667,7 +675,7 @@ function renderMeals(){
  $('#v-meals').innerHTML=`<div class="card"><h2>Daily targets</h2>
  ${m?`<div class="tiles"><div class="tile"><b>${m.kcal}</b><span>calories</span></div><div class="tile"><b>${m.protein}g</b><span>protein</span></div><div class="tile"><b>${m.carbs}g</b><span>carbs</span></div><div class="tile"><b>${m.fat}g</b><span>fat</span></div></div>
  <p class="sub">Recomp: about 300 under your estimated burn of ${m.tdee} kcal, protein at 1 g per lb.</p>`:'<p class="sub">Fill in weight, height and age in Me to calculate macros.</p>'}</div>
- <div class="card"><h2>Grocery budget · week of ${esc(wk)}</h2>
+ <div class="card"><h2>Grocery budget · week of ${esc(wk)}</h2>${budgetHTML(bud)}
  <div class="row"><label for="bud" style="margin:0">Weekly budget</label><input id="bud" type="number" inputmode="decimal" value="${esc(bud||'')}" placeholder="e.g. 120" style="max-width:140px"></div>
  <p class="num" style="margin:10px 0 4px"><b>${money(spent)}</b> spent of ${money(bud)} · <b>${money(Math.max(0,bud-spent))}</b> left</p>
  <div class="bar ${spent>bud&&bud?'warn':''}"><i style="width:${pct}%"></i></div>
@@ -894,6 +902,7 @@ document.addEventListener('click',ev=>{
  if(t.dataset.r){act(t.dataset.r);return}
  const a=t.dataset.act;if(!a)return;
  if(a==='equip')setEquip(t.dataset.v);
+ else if(a==='setbud'){st.finance.weeklyGroceryBudget=+t.dataset.v;save('finance',st.finance);renderMeals();toast('Weekly grocery budget set to $'+t.dataset.v)}
  else if(a==='signin')showAuth();
  else if(a==='signout'){sb.auth.signOut().finally(()=>{try{localStorage.removeItem('pi_noacct')}catch(e){}location.reload()})}
  else if(a==='authgo')doAuth(t.dataset.mode);
