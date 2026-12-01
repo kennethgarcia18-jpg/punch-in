@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Punch In Fitness</title>
+<meta name="theme-color" content="#3b342a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Punch In">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;800&family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Oswald:wght@500;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a gym whiteboard that runs your hour for you, loud, simple, one thing at a time
+   IDEA: a time clock for lifting: punch in, punch each exercise, punch out
+   PICTURE: the live session screen, giant clock and one exercise card
+   COLOUR and TYPE: bumper-plate red, blue and yellow on white or iron; Archivo 800 with tabular numbers
+   LAYOUT: phone first, bottom tab bar, cards in one column */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111318);--ink:light-dark(#14171c,#eef0f3);--mute:light-dark(#5b6270,#9aa2ae);--line:light-dark(#e2e4e8,#2a2e36);--card:light-dark(#f3f4f6,#1a1d23);--red:#e0362f;--onred:#fff;--blue:#1d5fd1;--onblue:#fff;--yel:#f2b705;--grn:#1f9d55;--font:Archivo,system-ui,sans-serif;--head:Archivo,system-ui,sans-serif;--case:none;--r:16px;--cb:0px;--fs:16px}
+:root[data-style=shop]{color-scheme:dark;--bg:#17191d;--ink:#f1f2f4;--mute:#a3a9b3;--line:#353941;--card:#23262c;--red:#ffc400;--onred:#17191d;--blue:#ffc400;--onblue:#17191d;--yel:#4a8cff;--font:Barlow,sans-serif;--head:'Barlow Condensed',sans-serif;--case:uppercase;--r:6px}
+:root[data-style=calm]{color-scheme:light;--bg:#f5f6f3;--ink:#1d2726;--mute:#5e6966;--line:#e2e5e0;--card:#fff;--red:#0f766e;--blue:#0f766e;--yel:#d9a72b;--grn:#0f766e;--font:Inter,sans-serif;--head:'Space Grotesk',sans-serif;--r:22px}
+:root[data-style=timecard]{color-scheme:light;--bg:#efe3c2;--ink:#2a2418;--mute:#5f5238;--line:#b9a77c;--card:#f7eed6;--red:#b3261e;--blue:#2a2418;--yel:#b3261e;--grn:#2f6b3a;--font:'Courier Prime',monospace;--head:Oswald,sans-serif;--case:uppercase;--r:4px;--cb:2px}
+:root[data-style=field]{color-scheme:dark;--bg:#24281e;--ink:#ece6d2;--mute:#b5ae95;--line:#4a503d;--card:#30352a;--red:#e07a1f;--onred:#1b1d16;--blue:#9bb065;--onblue:#1b1d16;--yel:#e07a1f;--grn:#7f9a45;--font:Barlow,sans-serif;--head:'Barlow Condensed',sans-serif;--case:uppercase;--r:10px}
+:root[data-style=sunrise]{color-scheme:light;--bg:#fff7f0;--ink:#2b1a14;--mute:#6e4f40;--line:#f1d3bf;--card:#ffeadb;--red:#d9481c;--blue:#d9481c;--yel:#7c4dde;--grn:#2e8b57;--font:Inter,sans-serif;--head:'Space Grotesk',sans-serif;--r:20px}
+:root[data-style=contrast]{color-scheme:dark;--bg:#000;--ink:#fff;--mute:#dcdcdc;--line:#fff;--card:#000;--red:#ffe600;--onred:#000;--blue:#33bbff;--onblue:#000;--yel:#ffe600;--grn:#00d26a;--cb:2px;--fs:18px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 var(--font);overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px) 4px;display:flex;align-items:center;gap:12px}
+.logo{width:64px;height:64px;flex:none;border-radius:14px}
+h1{font-size:26px;line-height:1.05;margin:0;font-weight:800;font-family:var(--head);text-transform:var(--case)}
+h2{font-size:21px;line-height:1.15;margin:0 0 6px;font-weight:800;font-family:var(--head);text-transform:var(--case)}
+h3{font-size:16px;margin:14px 0 6px}
+.sub{color:var(--mute);font-size:14px}
+main{max-width:720px;margin:0 auto;padding:0 max(4vw,14px)}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin:12px 0;border:var(--cb) solid var(--ink)}
+.slot{border-left:8px solid var(--blue)}.slot.pm{border-left-color:var(--yel)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1}
+.btn{font:800 16px var(--head);text-transform:var(--case);border:0;border-radius:12px;padding:12px 16px;min-height:48px;background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.red{background:var(--red);color:var(--onred)}.btn.blue{background:var(--blue);color:var(--onblue)}.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn.big{width:100%;font-size:20px;min-height:64px}.btn:disabled{opacity:.45}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{font:16px var(--font);width:100%;padding:11px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:46px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+ol.ex{margin:8px 0 0;padding:0;list-style:none;counter-reset:e}
+ol.ex li{counter-increment:e;display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+ol.ex li::before{content:counter(e);font-weight:800;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px;flex:none;margin-top:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--line);white-space:nowrap}
+.pill.ok{background:var(--grn);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.tile{background:var(--bg);border-radius:12px;padding:10px;text-align:center}.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile span{font-size:13px;color:var(--mute)}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--grn);transition:width .3s}
+.bar.warn i{background:var(--red)}
+.eq{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.eq small{color:var(--mute);display:block}
+.x{background:none;border:0;color:var(--mute);font-size:22px;min-height:44px;cursor:pointer}
+nav.tabs{position:fixed;z-index:5;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{background:none;border:0;color:var(--mute);font:600 14px var(--head);text-transform:var(--case);min-height:58px;cursor:pointer}
+nav.tabs button.on{color:var(--ink);box-shadow:inset 0 4px 0 var(--red)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;display:none;max-width:90vw}
+.busy{color:var(--mute);font-style:italic}
+.check{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.check input{width:22px;min-height:22px}
+.check.done span{text-decoration:line-through;color:var(--mute)}
+/* run screen */
+#run{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) max(5vw,16px) calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
+#run.on{display:flex}
+.clock{font-family:var(--head);font-size:clamp(56px,18vw,104px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.rest{color:var(--blue)}.over{color:var(--red)}
+.exname{font-family:var(--head);text-transform:var(--case);font-size:clamp(26px,7vw,40px);font-weight:800;line-height:1.05;margin:14px 0 4px;text-wrap:balance}
+.step{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
+.step button{font:800 24px var(--head);min-height:56px;border-radius:12px;border:0;background:var(--card);color:var(--ink);cursor:pointer}
+.step output{text-align:center;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:6px;margin:10px 0}.dots i{width:28px;height:10px;border-radius:5px;background:var(--line)}.dots i.f{background:var(--grn)}
+.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.sw{font:inherit;border:3px solid transparent;border-radius:14px;padding:10px;text-align:left;cursor:pointer;min-height:96px;display:flex;flex-direction:column;gap:6px}
+.sw.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.sw b{font-size:16px}.sw small{font-size:13px;opacity:.85;line-height:1.3}
+.sw i{display:flex;gap:5px}.sw i span{width:22px;height:10px;border-radius:5px}
+.stripe{display:none;height:10px;background:repeating-linear-gradient(-45deg,var(--red) 0 14px,var(--bg) 14px 28px)}
+:root[data-style=shop] .stripe,:root[data-style=field] .stripe{display:block}
+.hclock{font:700 28px var(--head);color:var(--red);flex:none}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.shead h2{margin:0;font-size:24px}.smin{font:700 20px var(--head);color:var(--blue);white-space:nowrap;text-transform:var(--case)}
+.ptitle{font-weight:600;margin:8px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rows{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:10px 0 12px;font-size:15px}
+.rows div{padding:9px 0;border-top:1px solid var(--line)}.rows div:nth-child(odd){font-weight:600;padding-right:10px}
+.rows div:nth-child(even){color:var(--blue);font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+details.wu{font-size:14px;color:var(--mute);margin-top:6px}details.wu summary{cursor:pointer;min-height:32px}
+:root[data-style=shop] .slot,:root[data-style=field] .slot{border-left:0;border-top:6px solid var(--blue)}
+:root[data-style=shop] .slot.pm,:root[data-style=field] .slot.pm{border-top-color:var(--yel)}
+:root[data-style=shop] .slot.pm .smin{color:var(--yel)}
+.calm-h{font-size:32px;margin:2px 0 12px;text-transform:none}
+.calm-big{background:var(--card);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(15,118,110,.08)}
+.calm-pill{font-size:13px;font-weight:600;color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--card));border-radius:99px;padding:4px 12px}
+.calm-name{font:700 30px/1.1 var(--head)}
+.calm-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.calm-tiles div{background:var(--bg);border-radius:14px;padding:10px 4px}.calm-tiles b{display:block;font:700 24px var(--head)}.calm-tiles span{font-size:13px;color:var(--mute)}
+.calm-then div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.calm-banner{background:color-mix(in srgb,var(--yel) 20%,var(--card));border-radius:16px;padding:12px 16px;font-size:15px;margin:14px 0}
+:root[data-style=calm] nav.tabs{padding:4px 10px calc(10px + env(safe-area-inset-bottom));border-top:0}
+:root[data-style=calm] nav.tabs button.on{background:var(--ink);color:var(--bg);border-radius:14px;box-shadow:none;margin:4px}
+:root[data-style=timecard] body{background:#3b342a}
+:root[data-style=timecard] header,:root[data-style=timecard] main{background:var(--bg);max-width:700px}
+:root[data-style=timecard] header{margin:calc(12px + env(safe-area-inset-top)) auto 0;width:calc(100% - 24px);border-radius:4px 4px 0 0;padding-top:16px;border-bottom:3px double var(--ink)}
+:root[data-style=timecard] main{width:calc(100% - 24px);border-radius:0 0 4px 4px;padding-bottom:16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+:root[data-style=timecard] nav.tabs{background:#3b342a;border-top:0}
+:root[data-style=timecard] nav.tabs button{color:#c9bc9a}:root[data-style=timecard] nav.tabs button.on{color:#efe3c2;box-shadow:inset 0 -3px 0 #b3261e}
+:root[data-style=timecard] .hclock{display:none}
+.tc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 0 4px}
+.tc-day{border:3px solid var(--red);color:var(--red);font:700 16px var(--head);text-transform:uppercase;padding:4px 8px;transform:rotate(-6deg)}
+.tc-shift{font:700 20px var(--head);text-transform:uppercase;margin:14px 0 8px}
+.tc-table{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;border:2px solid var(--ink);font-size:14px}
+.tc-table div{padding:7px 8px;border-bottom:1px solid var(--line)}.tc-table .c{border-left:1px solid var(--ink);text-align:center;padding-inline:2px}
+.tc-table .h{font-weight:700;background:color-mix(in srgb,var(--ink) 10%,var(--bg));border-bottom:2px solid var(--ink)}
+.stamp{color:var(--red);font-weight:700}
+.tc-clock{font:700 34px var(--head);color:var(--red)}
+.tc-sep{border-top:2px dashed var(--mute);margin:18px 0 0}
+.how{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:6px 0 2px;min-height:32px;font:600 13px var(--font);color:var(--blue);cursor:pointer;text-transform:none}
+.how svg{width:14px;height:14px;flex:none}
+.btn svg{width:18px;height:18px;flex:none}
+#how{position:fixed;inset:0;z-index:1000;isolation:isolate;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+#how.on{display:flex}
+.sheet{background:var(--bg);color:var(--ink);width:100%;max-width:640px;max-height:88vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));border-top:var(--cb) solid var(--ink)}
+.sheet h2{font-size:26px}.sheet h3{font:700 16px var(--head);text-transform:var(--case);margin:16px 0 4px}
+.sheet ol,.sheet ul{margin:0;padding-left:22px}.sheet li{margin:4px 0}
+.vid{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font:800 18px var(--head);text-transform:var(--case);background:var(--red);color:var(--onred);border-radius:12px;min-height:56px;margin:10px 0 4px}
+.frames{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px -18px 4px;padding:0 18px 6px}
+.frame{flex:0 0 min(70%,240px);scroll-snap-align:start;background:var(--card);border-radius:14px;padding:8px 8px 10px;border:var(--cb) solid var(--ink)}
+.frame svg{width:100%;height:auto;display:block}
+.frame p{margin:4px 2px 0;font-size:14px;line-height:1.3}.frame b{color:var(--red);font-family:var(--head);margin-right:4px}
+.fwait{height:150px;display:grid;place-items:center;color:var(--mute);font-style:italic;font-size:14px}
+.verse{margin:12px 0 4px;padding:14px 16px;border-radius:var(--r);background:color-mix(in srgb,var(--red) 10%,var(--card));border:var(--cb) solid var(--ink)}
+.verse blockquote{margin:0;font:600 17px/1.45 var(--font);text-wrap:pretty}
+.verse figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;font:700 14px var(--head);color:var(--red);text-transform:var(--case)}
+.verse small{color:var(--mute);font-weight:600}
+.pray{font:500 19px/1.55 var(--font);margin:10px 0 18px;text-wrap:pretty}
+.motto-big{font:900 clamp(26px,8.2vw,40px)/.95 var(--head);text-transform:uppercase;letter-spacing:-.01em;margin:0;color:var(--ink)}
+.motto{font:800 15px/1.2 var(--head);text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin-top:3px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 2px}
+.wk div{text-align:center;font:700 12px var(--head);color:var(--mute);text-transform:uppercase}
+.wk i{display:grid;grid-template-rows:1fr 1fr;height:34px;border-radius:8px;overflow:hidden;border:2px solid var(--line);margin-bottom:3px}
+.wk i b{display:block}.wk i b.on{background:var(--red)}.wk i b.on2{background:var(--blue)}
+.wk div.today i{border-color:var(--ink)}
+.streak{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:700 15px var(--head);text-transform:var(--case)}
+.streak b{font-size:22px;color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chip{font:700 16px var(--font);min-height:48px;padding:8px 16px;border-radius:99px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--red);color:var(--onred);border-color:var(--red)}
+.chart{width:100%;height:140px;display:block}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.photos figure{margin:0}.photos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:block}.photos figcaption{font-size:13px;color:var(--mute);text-align:center}
+.wrap li{margin:4px 0}
+input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=time]::-webkit-date-and-time-value{text-align:left}
+.plates{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card);font-size:16px;line-height:1.6}
+.plate{display:inline-grid;place-items:center;min-width:62px;height:44px;margin:4px 6px 0 0;padding:0 6px;border-radius:8px;font:800 17px var(--head);color:#fff;background:#3a3f47}
+.plate.p45{background:#1d5fd1;height:52px}.plate.p35{background:#d9a20a;color:#111;height:48px}.plate.p25{background:#1f9d55;height:46px}.plate.p10{background:#555c66}.plate.p5{background:#c0392b;height:40px}.plate.p2_5{background:#7f8791;height:36px;min-width:40px}
+#resume{position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:15;display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--card);border:2px solid var(--red);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#resume.on{display:flex}
+body:has(#resume.on){padding-bottom:150px}
+.wbox{text-align:center;font:800 28px var(--head);padding:6px 2px;min-height:56px;border-radius:12px;width:100%}
+@media(max-width:420px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style></head><body>
+<div class="stripe" aria-hidden="true"></div>
+<header>
+<img class="logo" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCACAAIADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5WjjMjbV//VV2OJIh8vJ7tTUi8pMfxd6XPamA44FFAFWLOxnvZligjLsfyFJu2rKhCUmoxV2yuOa0bPR5rhBNIrxQf89ChI+lb9roNlpOHvFWS5Uf6vfkZ+naq97PLdt5atJbkcKhPykf41xTxabtD7z6jC8OyhFVMV8o9fnt9xHbx6RYyZh/0uYfwTgBT9MVo2muGVDGhWAhsKQNvXorD0PTPriuansZAPOHDKfm2/zH+etKbh+HJwWUo+Oh96550+fVu56uGxjwr5YQUF5dfnuW59Wu7a7mhMzkKd6Enof/ANVaDa7JMLdg5BIJOPpz/WsHUJfPdJj95l+b60kcxVYwP4R/Sm6MZRTsKnmdWlVlFS0vp6Xv+R1UPiGWGzdQ5JQNj6/5zTjfafqEAbUbSOWQrguOGH4j6iuSEreSFz99v/rmrQmyMt0X5iPXsBWLwyi7x0PQjncqseSqlJW2auvx8jYuvCsdxF9o0ubeMZMMpw34Hp+dYEsMltI0U0bRupwVbqK0rbULhv3ZbhTudj0U/wBeK0Wn0/XVFsI0ikAwt05OSfoOoralialN2q6rv2PLx2SYTGR9pgvcm/svZ97dvvt00OVuLWO4HPD9mFZUsTQuUcYI/Wt67ga0uHgcglDjI6H3FVLuAXEXH315H+Femmmro+HnCUJOElZohbNAWnqhJBIqdYGdgqKWJ4AHeqJSH6XpVzqt0tvbKpc92OAPxru7XT7LQbMwQvbNeY+e4ZTx9M/4VJotiPD+jq8Ef+lXI3maVc8f7I7D371zuqy3N3ITPc3eemAuBn2GeleRiK7qS5IuyP0PJ8rp4GgsVVjzVHt2S/zC/t1mcu8izPyQyPyaymv2gO128yPpkjp/h9KhkV4WJE7bvUggn6ionufOJWRR5nr2NVTp99Uc+Lx13eK5ZffcsyXhwcMW/qKqiRSjKT0OR9K2LHwpdCMS6kzWMDDfGrRlppB/sp2HuxA+tWobS3hkEVpYQoV/5a3R82T8vuj8BWl4rY8irjJSepzYWS4CpGjORnhRn+VW/wCy75VLfYbrHY+S2P5V3mjpdt8rX9wN3Aih/dh/b5RRc6VO9wXS4vLc5/5+HwPzqfa9DBVnvY898tlOHBUjswwRVi3Td15bOQMd/wDPavTrPRNXuoP+PsXKL/yzvIlmR/bJrjfE2qeHvLu7Kz0uW01S3nMRnt5f9GlUZDna2SDkYGMDFTGftHyxOuni6dL3qisc7dTeZ/o8RxGv3m67j/WnQEwg+V1PVjyTUEQ6fyq3GgIrvhRilZnj18xq1JuUXYjlZ5G3OxY+5qLG01ZdQKrvzWpwSk5O73IEfBrofCtrFNdPd3KeZbWo3tH2kbsp9s1zaZNd2llDpnhq1tyPMnu/35XOAQeAx749K58TU5YadT2MjwixGIvLaOv+X4mT4i8TXms3GxZNq56R8KT/AJ4FZiWupQr5qu4H+0Sv866AQ29iC0l0iN1wiAYHsDz+Jrn9U1S0kchJZ5z6lvlH0rgpS5vdhHQ+rx1KNJOtiavvdFe1vz/IglmvriURMjSyOQAOGLGu38F+HbKKdJZhG1wWH+kt86wHPSJejN/tHgdq53S7QW0O8KwmkXLk/wACnov1PertxrbWMQRcbiMKvqPf0FbSi37sdD5atieaV5NteZ6HrdppGnxTYvo5SCTJcSScbs/xMeWOPT14rgJtShe6H2KCa7weCf3cY+hbLEfgKisLKfUH+1ahK2AAVVj0HsO1dZpFpYTnEKBccBjyaORQV2cvM5uxV0u71632z2unaRk8gSXEpf8ApXXW/jXxXboDqPgyC+t1+99km3Nj6NmtTw74evLaRLi2leaI/IUU5Cgjkntj2r1/wnoUN5GEu4IpTjgbPvD1B7Hk8V5lWqpT5Uk/vO+MFCHNf8jyyz8VeDvEdlcCyim07X4IJGtdPvf3DyzBTsVGztPzY4J57DNfOGswS2d99knjeOaIYkWRSrbiTnIP4V9m/ET4LaXqmlSu6xtbplwHOHh91fGf1r501vwl9qSayvL6PUDCjfYNQTHnwkf8srgd4+24nKnBHGVrswc1Tm4z0fn/AJnJiY+0hzQdzziEZq2p2rk0XVkdOuBAZElOM7kztJ6HGeuCOtJs3DJNeummro8tpp2YhO4cmq0hINTvzULc9aYhbC1+13sEB/5aOq/rXXeMdUFvetDZkqVUIZSBlVAACqO3H9K5/wANxLLrVqrnbGH3Of8AZHJ/lVjW1muNTlZly7NkL2UZrhxNnNJn1OR80MNUnDdtK5kSxzXK7pCUjPOGPLe59al0ewWe8aQriK3XzDkdWzhR+J/lUlyfKQqreZL/ABMeg9q1PD1oZNMMh+9cXGWctgbUHT8ST+VJTfLcyx1NQaW76mhFGLezmu7o52HccDJJPYe5JA//AFVPpng29ltpNa1OFhEWwgPRm/uj1x/jWgjW82s6TpzwH7PARdTKCMSOTtjB9h8zfjXcfFjxIFs7WxsJo47SBANiDq3f5ew5+lcs8Q4yUF1OKNG6c30PNZZLZGZTgAjLZPb1rS0exW6Aks3lZhg7VUliPbH+ea56zuLa9uNl5tAcMxOdoJHOD7dq6vStTs9N1aKC4ZFSIghudrnAOAARtX6c/jV1Zu1iacNbm1ovxNj8OT+TtaaUnDb+ArdwQfwrr1+LOv6ja+fpfl2BVtz7sCJxnrk9CK4z4la7Z6xbWF7brH/aSGPzLl4laaaFwcKzEfMysuAxGSpwc4zXIrew3KKb6dSwIIa8uMqo7YTp+lczowa5oo3VV3tI+hNM+KE+sWrwJbXviS6xmSOzbZax54+aQ8Y4wAoY/SuI+JWhagrQm6ktkgmO9bSyjMcEO7kMe7t0+ZiT7CjwV4x8K6FDGt1rl4wUhtllYzOhOeuWAJ+gyK9C8W+JvB/jDQFlW9vLUqu3zrmykiBOO7EbQceprhqe1UuZKyX3s6IOndLe/wByPl7xDpbWsUT4x5UrwHjp/EP/AGaslBxhu9ek+KNJa5tdXi2h3EK3cbJ8yuYz8zA+6FvyrzcSZGD1HevocBV9pS16Hj42nyVdOpDJFjJzVaU1ambiq7Lnmuw4ybR5NmowEHADgn3x2rc1i4RLuWGP72fnc+uOa53SpUi1G2lk+5HIrH8Dmuiu7DzLk3O35ZQZAO+CM5/E1wYtLmTZ9Zw/KTpSjDe6+6xjX7x29vuYcnovr/n/AOtWJNeXNxFHDJPI0Medke75VycnAq9q0nnXJUHKJwPc1lyjFa0I2R5+b1ueq0tlodR4b1CWLLlmaRVWNfbb0FbGsm41SYS4d2YBRkHkk/yrE8HxJJqaPPKsNogE0srD5Y1B6n8e3euk8XfEAa1Oth4T09tN0+IbBcvg3VxgYLFuiZ9F59Sa5ZwftW0jDnXsopnP3yrpVxFJNnzVOTAzZZh0IIHIqd9VtWWJxcW0wTG3eSrgf3WXHOKz7XTygLudu7nceST7mkudM3ZdFCt1DD+H05rXki3qY88ktDct799cugzHdGvILDHnNjhQPp09ee9X7HR7VJ/tUEIDLxKgA5B9PUj+lQXjG4stL1GKJIvtFurHaMBXBKsR2+8Cfxq3ZXCG4juppDEsijzPk4Lcg/yz+Nc9S6Vo6HRTs3d6nNeLfDniHQhFfST3l1pU3NrerIzRlf7pOflYdMHFZen+MfEWkgrZa3qEMbfejE7FG+qk4P4ivdPCd877v7GuoYy/EtpPEJILgdy8bcM2O4IOB1qPxT4E8E6lamXVfDF/4Z1Julxo777WZuefKf7ufQYrOlmVP+HWWq8v0/yuTWwNRPnpO6fmcX8MvF8mpeIbe1u7ZGQhhPFH8qSREYcqOittJPHB5rk9Rt/7Pvri0OcwSvFz1+ViP6VqeH9MXwh8WbXTDLJcRx3AgLMgRnWSPuuTg/MO56Vd+KektpfjK6bbhL2OK9X38xAW/wDHg1dlBwVb3NpJNf18zmrc0qSc94to5RmOMVGTSluKiZq7zjIVPOPXiu2nvBJpzXJAKJAET6A4H8v1rh+tdNG7XHhyKFMBgyhvpkkf41x4yN0n5n0fDlVwqVIr+W/zRguuSSf/ANZqhcAbgB9a0nUOMg/L90e9Z8+POf0BxWlLVnLmK5Y+pf062m1Saz06ByIpGVWVepc+v58V694n8DWnhrTdMhCoJDAryFexI55/Hr3o+APwuk1vVLfUtQgf7JCpuXAHQcY3E8LkDv6mrPxZ8eaLNrV1Gbu1ZIm2pDZnzSccYyOAP84rirS5qqUdkZUrRp3lv/Vjg5bOS6kEcKcema0INCljsp55oztijZ3ZeQoAJOfwFc1cePFTjTdJt4CDnfMxkJ/Dp/On6NrXiXxbfDSzqU4tmjdpoYisSvGPmKtjGQcDrmtpwna+yRjGcL23bOs0+CCDwlpZlz5sCFSrDqzEufyLAfWsXUw3mqMYGNwUHjk56H8K7GLwfrlxp0l+1mXtrdMko4fYTyWYKSfyrHj0hdYW4uYpIykSBnjLhJU6D7hwcccHke9edGaTc2z0HC8VBCeFr+XT76GTzAqk7AW42KepH+fWvZ9dsHvPACfbR5skmSmT8oIPBH4V41plqVnVCMqSAUPoO/8APmvYzNOfBCJJudo2Zjk/ewDjNedmEU5RlHc68LdKz2Pn/wCI9/Jp/wAS4dYgjWRzFZ3SrJ0kIiQHOPUqa0viB4w0rxro2hX1vHJa6nYxyWV1bSc/u92+NlcfeUZdecEcZ65rH+Iwe41fSbh8/PZeVnGMlHkH8sVzQOO9fRYOlF06cusVb9P0PBxM2pzj0buPJzUTGlLU3rXechCDXRWAY+GpFB2s8x5/2Qv/ANeubrpJQbfw9Z24HMrNI59z0H5VzYr4UvM9vI1+9nPtF/jZGVuG9AD8ijNGiWtnNdPc6k7LZ248yQL96Q/woPqevsD7VHOwjhYjq3C/T1qmGcIVBO08ketOnFtOxjmFVc0Yvpqdb4i+JfiHxDY/2RbTy2GkDrZ2xKrKf70hHLn68egrk1sZT1Uj68UgVm7mlEIParhSUFyw0R50qjm+aWpIthNgkROcegzURjKHjII/OnCMocqSp9QcU8yykAM5fH97mq5ZCuibTda1LRblbixu5reVTkPE5Rh+Iwa7rTPiHB4h2QeIYmkuk5iv4jsuY29cjAf9D9a89JR+o2H17Uktqy25lAyocLuByOh/wrGrQjPfRm1KtKG2qPZre1kt5I78PFcQscx30S4jcj+Fx/Cw7jgeoHf1P7cJfDUyiMZMSRqd3Ddd3696+ZfCvj3VPDNzvjkEsbYDpKu9ZB6Op+99fvDsa+hPAvjDw34p0W5TTMW9yEJm0h5Muuer2zH7y56ocEdsd/n8fg6kWptaLqe3hcXTmrLc8T8cRNLLprNgtFcTW7MO+QpH9a4/PH4V6H8RLaMx3M8IOy1uYpunGMlT/MV57IuyR1/usR+te3l8r0v69f1PIx0bVf69P0E7U3OaXPFITj6V3HEV7R1ZlRzjnr7VualqkdwUEa7Yo0EaJ6D/AD1rmulTpcbuHPPrWc6ak030OvD4ydCMow6k0rmRsmnxxg9aiBqZHrRK2iOaUnJ3ZMkQ7VL5C9qiRwDU6MAMmgkja3NQPHjtVxpc1G439BTApGM+lMMZ5q464FQlR0FICsY6s2F7c6Zcx3NpM8M0bBldCQQfUGmMBScUmk1ZjTad0emaXrcXj+2uNLnEcerXcDQqPurNJ1Vh23FgMjvnIrzy73CdiylSwVyD1GQD/PNVlkaN1dGZWUhlZTggjoQamubua9ma4nffI2SznqxJJJP51z0cP7KT5dn07G9au6qXNuhnWoLmbaPLU8nr7US3IUbY+T/e9Kq10nOf/9k=" alt="Punch In Spartan helmet" width="40" height="40">
+<div style="flex:1;min-width:0"><h1 class="motto-big">Capacity<br>over comfort</h1><div class="sub" id="sync"></div></div><div class="hclock num" id="hclock"></div>
+</header>
+<main>
+<section class="view on" id="v-today"></section>
+<section class="view" id="v-gym"></section>
+<section class="view" id="v-meals"></section>
+<section class="view" id="v-prog"></section>
+<section class="view" id="v-me"></section>
+</main>
+<nav class="tabs" aria-label="Sections">
+<button data-tab="today" class="on">Today</button><button data-tab="gym">Gym</button><button data-tab="meals">Meals</button><button data-tab="prog">Progress</button><button data-tab="me">Me</button>
+</nav>
+<div id="run" role="dialog" aria-label="Workout in progress"></div>
+<div id="resume" role="status"></div>
+<div id="how" role="dialog" aria-modal="true" aria-label="Exercise how-to"><div class="sheet" id="howin"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const mmss=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const money=n=>'$'+(Math.round((+n||0)*100)/100).toFixed(2);
+const use=n=>{try{return window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+
+let db=null,uid=null,sample=null,tts=null,voice=false,actx=null;
+const STYLES=[
+ {id:'plate',name:'Plate Rack',note:'Clean white, plate colors. Follows phone dark mode.',bg:'#ffffff',ink:'#14171c',c:['#e0362f','#1d5fd1','#f2b705'],f:'Archivo'},
+ {id:'shop',name:'Shop Floor',note:'Charcoal and safety yellow, bold signage.',bg:'#17191d',ink:'#f1f2f4',c:['#ffc400','#4a8cff','#353941'],f:"'Barlow Condensed'"},
+ {id:'calm',name:'Calm Focus',note:'Soft and quiet, one teal accent.',bg:'#f5f6f3',ink:'#1d2726',c:['#0f766e','#d9a72b','#e2e5e0'],f:"'Space Grotesk'"},
+ {id:'timecard',name:'Time Card',note:'Manila punch card, red stamps.',bg:'#efe3c2',ink:'#2a2418',c:['#b3261e','#2a2418','#b9a77c'],f:'Oswald'},
+ {id:'field',name:'Field',note:'Olive drab with blaze orange.',bg:'#24281e',ink:'#ece6d2',c:['#e07a1f','#9bb065','#4a503d'],f:"'Barlow Condensed'"},
+ {id:'sunrise',name:'Sunrise',note:'Warm peach and coral for early mornings.',bg:'#fff7f0',ink:'#2b1a14',c:['#d9481c','#7c4dde','#f1d3bf'],f:"'Space Grotesk'"},
+ {id:'contrast',name:'High Contrast',note:'Black and white, bigger text, easy in bright light.',bg:'#000000',ink:'#ffffff',c:['#ffe600','#33bbff','#ffffff'],f:'Archivo'}];
+function applyStyle(id){if(!STYLES.some(x=>x.id===id))id='plate';if(id==='plate')document.documentElement.removeAttribute('data-style');else document.documentElement.setAttribute('data-style',id);lsSet('style',id)}
+const st={
+ profile:{weight:'',ft:'',inch:'',age:'',sex:'male',exp:'intermediate',workStart:'07:00',gymStart:'07:00',pmStart:'18:00',amMin:60,pmMin:40,food:'',injuries:''},
+ gym:{equipment:[],weights:{}},
+ finance:{weeklyGroceryBudget:0,spends:[]},
+ meals:null,history:{sessions:[]},plan:{},
+};
+const busy={};
+let howto={};
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)}
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem('pi_'+k))}catch(e){return null}};
+const lsSet=(k,v)=>{if(k==='run'&&v)v.saved=Date.now();try{localStorage.setItem('pi_'+k,JSON.stringify(v))}catch(e){}if(k==='run')syncRun(v)};
+async function load(k){
+ if(db&&uid){try{const s=await db.doc('data/users/'+uid+'/'+k).get();if(s.exists)return JSON.parse(JSON.stringify(s.data()))}catch(e){}}
+ return lsGet(k);
+}
+const chain={};
+function save(k,v){
+ lsSet(k,v);
+ if(!(db&&uid))return;
+ const body=JSON.parse(JSON.stringify(v));
+ chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc('data/users/'+uid+'/'+k).set(body)).catch(e=>toast(e&&e.code==='quota_exceeded'?'Storage full: clear old history':'Sync failed, kept on this phone'));
+}
+async function askJSON(input,opts){
+ if(!sample)throw new Error('AI is not available in this view');
+ let v;
+ if(typeof sample.json==='function')v=await sample.json(input,opts);
+ else{const r=await sample(input,opts);v=r.text}
+ if(typeof v==='string'){const m=v.match(/\{[\s\S]*\}/);v=JSON.parse(m?m[0]:v)}
+ return v;
+}
+
+/* ---------- macros ---------- */
+function macros(p){
+ const lb=+p.weight,inch=(+p.ft||0)*12+(+p.inch||0),a=+p.age;
+ if(!lb||!inch||!a)return null;
+ const bmr=10*(lb/2.2046)+6.25*inch*2.54-5*a+(p.sex==='female'?-161:5);
+ const tdee=bmr*1.6,kcal=Math.round((tdee-300)/10)*10;
+ const protein=Math.round(lb*1.0),fat=Math.round(lb*.35),carbs=Math.max(0,Math.round((kcal-protein*4-fat*9)/4));
+ return{kcal,protein,carbs,fat,tdee:Math.round(tdee)};
+}
+
+/* ---------- workout plans ---------- */
+function recent(n){return st.history.sessions.slice(-n).reverse().map(s=>({date:s.date,slot:s.slot,focus:s.focus,minutes:Math.round((s.end-s.start)/60000),exercises:s.exercises.map(e=>e.name+' '+e.sets.map(x=>x.weight+'x'+x.reps+(x.feel?'('+x.feel+')':'')).join(','))}))}
+const r5=v=>Math.round(v/5)*5;
+function calibDay(){const sd=st.profile.startDate;if(!sd)return 1;const n=Math.floor((new Date(today())-new Date(sd))/864e5)+1;return n}
+const inCalib=()=>calibDay()<=7;
+const pmHome=()=>(st.plan.pmWhere||st.profile.pmWhere||'gym')==='home';
+function ruleBased(slot){
+ if(slot==='pm'&&pmHome()){const H=(name,sets,reps,restSec,cue,zone)=>({name,equipment:'Bodyweight',zone,sets,reps,weight:0,restSec,cue,find:false});
+  return{title:'Home reset',focus:'Bodyweight + stretch',minutes:st.profile.pmMin,warmup:['2 min march in place','10 arm circles, left arm'],exercises:[H('Bodyweight squat',3,'15',45,'Sit back, chest tall','Home'),H('Push-up (knees OK)',3,'10',45,'Stop if the right shoulder pinches','Home'),H('Glute bridge',3,'15',45,'Squeeze at the top','Home'),H('Reverse lunge',3,'10/side',45,'Step back, knee soft to floor','Home'),H('Plank',3,'30 sec',30,'Ribs down, straight line','Home'),H('Hamstring stretch',1,'45 sec/side',0,'Slow breaths, no bouncing','Stretch'),H('Hip flexor stretch',1,'45 sec/side',0,'Tuck hips, lean gently','Stretch'),H("Child's pose",1,'45 sec',0,'Sink hips back, breathe','Stretch')],finisher:'1 minute of slow breathing'}}
+ const eq=st.gym.equipment.map(e=>e.name.toLowerCase());
+ const has=k=>eq.some(n=>n.includes(k));
+ const w=n=>st.gym.weights[n]||0;
+ const done=st.history.sessions.filter(s=>s.slot==='am').length;
+ const splits=[
+  ['Push',[['Chest press',has('chest press')?'Chest press machine':'Dumbbells'],['Shoulder press',has('shoulder')?'Shoulder press machine':'Dumbbells'],['Incline dumbbell press','Dumbbells'],['Cable triceps pushdown',has('cable')?'Cable station':'Dumbbells'],['Lateral raise','Dumbbells']]],
+  ['Pull',[['Lat pulldown',has('pulldown')?'Lat pulldown machine':'Pull-up bar'],['Seated row',has('row')?'Seated row machine':'Dumbbells'],['Rear delt fly','Dumbbells'],['Dumbbell curl','Dumbbells'],['Face pull',has('cable')?'Cable station':'Bands']]],
+  ['Legs',[['Leg press',has('leg press')?'Leg press machine':'Dumbbells'],['Romanian deadlift','Dumbbells'],['Leg curl',has('leg curl')?'Leg curl machine':'Bodyweight'],['Leg extension',has('extension')?'Leg extension machine':'Bodyweight'],['Calf raise','Bodyweight']]]];
+ if(slot==='pm')return{title:'Afternoon reset',focus:'Conditioning + core',minutes:st.profile.pmMin,warmup:['3 min easy walk or bike'],exercises:[
+  {name:'Bike or incline walk',equipment:has('bike')?'Bike':'Treadmill',sets:1,reps:'15 min',weight:0,restSec:0,cue:'Steady pace, you can talk but not sing.'},
+  {name:'Plank',equipment:'Bodyweight',sets:3,reps:'40 sec',weight:0,restSec:45,cue:'Squeeze glutes, ribs down.'},
+  {name:'Dead bug',equipment:'Bodyweight',sets:3,reps:'10/side',weight:0,restSec:45,cue:'Low back pressed to the floor.'},
+  {name:'Farmer carry',equipment:'Dumbbells',sets:3,reps:'40 yd',weight:w('Farmer carry')||40,restSec:60,cue:'Tall posture, slow steps.'}],finisher:'2 min stretch: hips and chest'};
+ const [focus,list]=splits[done%3];const cal=inCalib();
+ return{title:focus+' day',focus,minutes:st.profile.amMin,warmup:['5 min bike or rower','1 light set of the first lift'],exercises:list.map(([n,e],i)=>({name:n,equipment:e,sets:i<2?4:3,reps:i<2?'6-10':'10-15',weight:w(n),restSec:i<2?120:75,cue:'Controlled down, strong up.',find:cal||!w(n)})),finisher:''};
+}
+const ZONES=['Legs','Abs','Back','Upper','Cardio','Free weights','Other'];
+function groupZones(ex){const order=[],by={};ex.forEach(e=>{const z=(e.zone||'').trim();const k=/^(abs|core)/i.test(z)?'~abs':z;if(!by[k]){by[k]=[];order.push(k)}by[k].push(e)});order.sort((a,b)=>(a==='~abs')-(b==='~abs'));return order.flatMap(k=>by[k])}
+const eqList=()=>st.gym.equipment.map(e=>e.name+(e.zone?' ['+e.zone+' section]':'')).join('; ');
+async function buildPlan(slot,auto){
+ busy[slot]=true;renderToday();
+ const p=st.profile,d=new Date(),home=slot==='pm'&&pmHome();
+ const other=st.plan[slot==='am'?'pm':'am'];
+ if(!st.profile.startDate){st.profile.startDate=today();save('profile',st.profile)}
+ const calib=inCalib(),cd=calibDay();
+ try{
+  let plan;
+  if(sample){
+   const prompt=`You are a strength coach programming ONE ${slot==='am'?'morning (before work)':'afternoon (after work, before heading home)'} gym session for ${DAYS[d.getDay()]} ${today()}.
+Hard time limit: ${slot==='am'?p.amMin:p.pmMin} minutes total including warm-up and rests.
+Client: ${p.sex}, age ${p.age||'?'}, ${p.weight||'?'} lb, ${p.ft||'?'}ft ${p.inch||0}in, ${p.exp} lifter, has ADHD, works a physical job (manages an auto repair shop). Goal: body recomposition (lose fat while building muscle).
+Injuries/limits: ${p.injuries||'none given'}.
+Equipment at the gym (use ONLY these, plus bodyweight): ${eqList()||'unknown, assume a standard commercial gym'}.
+Known working weights in lb: ${JSON.stringify(st.gym.weights)}.
+Recent sessions, newest first: ${JSON.stringify(recent(10))}.
+${other?'The other session today is: '+other.focus+'.':''}
+Rules: ADHD friendly. 4 to 6 exercises. SECTION BASED: the gym is laid out in sections (Legs, Abs, Back, Upper, Cardio, Free weights). Use at most 2 sections plus Abs at the end, keep each section's exercises together in a row so he never walks back and forth across the gym, and give every exercise a "zone" naming its section. Where equipment above is tagged with a section, use that tag. Use short plain names, one short coaching cue each. Morning = main lifting, rotate push / pull / legs (or upper/lower) based on recent sessions so nothing is hit two days in a row. Afternoon = shorter: conditioning, core and one light accessory, easy enough not to hurt tomorrow morning. Progressive overload: if the last session hit the top of the rep range on every set, add 5 lb (2.5 lb for small isolation moves); for a new exercise pick a safe starting weight from the known weights. weight in lb, 0 for bodyweight or cardio. For timed or cardio work put the time in reps, e.g. "12 min".
+${calib?`CALIBRATION WEEK, day ${cd} of 7. The client is new to this program; this week is about finding working weights, not pushing hard. ${slot==='am'?'Use 4 or 5 exercises.':''} Pick CONSERVATIVE starting weights from bodyweight, sex, experience and typical machine stacks (err light; for any exercise already in known weights or recent sessions, start from that). Use 3 sets of 10-12, rest 90 s. The app asks after every set whether it felt easy, right or hard and adjusts the next set, so the first set is a light feeler. Set "find": true on every exercise. Cues should be about form, not effort.`:`Exercises with no known weight and no history get "find": true and a conservative start weight. Each set in recent sessions may carry a feel note: easy means add weight next time, right means progress normally, hard means hold or drop 5 lb.`}
+${home?'LOCATION: this session is AT HOME with NO equipment. Ignore the gym equipment list and the gym section rules. Use only bodyweight exercises (e.g. squats, push-ups, lunges, glute bridges, wall sits, planks, dead bugs), then finish with 3 or 4 stretches held 30-45 sec (hips, hamstrings, chest, back; nothing that loads the right shoulder overhead). weight 0 for everything, find false. zone "Home" for exercises and "Stretch" for stretches. Stretches: 1 or 2 sets, reps like "45 sec/side", restSec 0. Title like "Home reset".':''}${home?'':({machines:'EQUIPMENT TODAY: the client wants MACHINES and cables only (selectorized, plate-loaded, cable stations, Smith machine). No barbells or dumbbells, except bodyweight core work.',free:'EQUIPMENT TODAY: the client wants FREE WEIGHTS only (barbells, dumbbells, kettlebells, bodyweight). No machines or cables.'})[st.plan.equip]||''}
+Keep it short for a phone screen: title at most 3 words (e.g. "Push day"), focus at most 3 words (e.g. "Chest + shoulders"), warmup at most 3 short items, cue under 10 words.
+Return ONLY JSON: {"title":"","focus":"","minutes":0,"warmup":[""],"exercises":[{"name":"","equipment":"","zone":"Legs","sets":3,"reps":"8-10","weight":0,"restSec":90,"cue":"","find":false}],"finisher":""}`;
+   plan=await askJSON(prompt,{modelTier:'default'});
+  }else plan=ruleBased(slot);
+  if(!plan||!Array.isArray(plan.exercises)||!plan.exercises.length)throw new Error('Empty plan');
+  plan.exercises=plan.exercises.map(e=>({name:String(e.name||'Exercise'),equipment:String(e.equipment||''),zone:String(e.zone||''),sets:Math.max(1,Math.min(8,+e.sets||3)),reps:String(e.reps||'10'),weight:+e.weight||0,restSec:Math.max(0,+e.restSec||60),cue:String(e.cue||''),find:calib||!!e.find||!(+e.weight||st.gym.weights[e.name])}));
+  plan.exercises=groupZones(plan.exercises);plan.calib=calib;
+  st.plan[slot]=plan;save('plan-'+today(),st.plan);
+  if(!auto)setTimeout(preload,500);
+ }catch(e){
+  if(e&&e.code==='rate_limited')toast('Claude is busy, try again in a minute');
+  else{st.plan[slot]=ruleBased(slot);save('plan-'+today(),st.plan);toast('Used the built-in plan ('+(e&&e.message||'AI unavailable')+')')}
+ }
+ busy[slot]=false;renderToday();
+}
+
+/* ---------- Today ---------- */
+const PLAY='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 5.2l4.3 2.8-4.3 2.8z" fill="currentColor"/></svg>';
+const howBtn=(n,eq)=>`<br><button class="how" data-act="howto" data-name="${esc(n)}" data-eq="${esc(eq||'')}">${PLAY}How to</button>`;
+const VERSES=[{"r": "1 Corinthians 10:31", "bsb": "So whether you eat or drink or whatever you do, do it all to the glory of God.", "kjv": "Whether therefore ye eat, or drink, or whatsoever ye do, do all to the glory of God.", "nheb": "Whether therefore you eat, or drink, or whatever you do, do all to the glory of God."}, {"r": "2 Corinthians 4:16", "bsb": "Therefore we do not lose heart. Though our outer self is wasting away, yet our inner self is being renewed day by day.", "kjv": "For which cause we faint not; but though our outward man perish, yet the inward man is renewed day by day.", "nheb": "Therefore we do not faint, but though our outward man is decaying, yet our inward man is renewed day by day."}, {"r": "1 Corinthians 9:27", "bsb": "No, I discipline my body and make it my slave, so that after I have preached to others, I myself will not be disqualified.", "kjv": "But I keep under my body, and bring it into subjection: lest that by any means, when I have preached to others, I myself should be a castaway.", "nheb": "…but I beat my body and bring it into submission, lest by any means, after I have preached to others, I myself should be rejected."}, {"r": "Isaiah 41:10", "bsb": "Do not fear, for I am with you; do not be afraid, for I am your God. I will strengthen you; I will surely help you; I will uphold you with My righteous right hand.", "kjv": "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.", "nheb": "Do not be afraid, for I am with you. Do not be dismayed, for I am your God. I will strengthen you. Yes, I will help you. Yes, I will uphold you with the right hand of my righteousness."}, {"r": "John 14:27", "bsb": "Peace I leave with you; My peace I give to you. I do not give to you as the world gives. Do not let your hearts be troubled; do not be afraid.", "kjv": "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid.", "nheb": "Peace I leave with you. My peace I give to you. I do not give to you as the world gives. Do not let your heart be troubled, neither let it be afraid."}, {"r": "Romans 12:2", "bsb": "Do not be conformed to this world, but be transformed by the renewing of your mind. Then you will be able to test and approve what is the good, pleasing, and perfect will of God.", "kjv": "And be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.", "nheb": "And do not be conformed to this world, but be transformed by the renewing of your mind, so that you may prove what is the good, well-pleasing, and perfect will of God."}, {"r": "Habakkuk 3:19", "bsb": "GOD the Lord is my strength; He makes my feet like those of a deer; He makes me walk upon the heights! For the choirmaster. With stringed instruments.", "kjv": "The Lord God is my strength, and he will make my feet like hinds’ feet, and he will make me to walk upon mine high places. To the chief singer on my stringed instruments.", "nheb": "The Lord, the Lord, is my strength. He makes my feet like deer's feet, and enables me to go in high places. For the music director, on my stringed instruments."}, {"r": "Psalm 90:12", "bsb": "So teach us to number our days, that we may present a heart of wisdom.", "kjv": "So teach us to number our days, that we may apply our hearts unto wisdom.", "nheb": "So teach us to number our days, that we may gain a heart of wisdom."}, {"r": "Philippians 1:6", "bsb": "…being confident of this, that He who began a good work in you will carry it on to completion until the day of Christ Jesus.", "kjv": "Being confident of this very thing, that he which hath begun a good work in you will perform it until the day of Jesus Christ…", "nheb": "…being confident of this very thing, that he who began a good work in you will complete it until the day of Jesus Christ."}, {"r": "Ecclesiastes 4:9–10", "bsb": "Two are better than one, because they have a good return for their labor. For if one falls down, his companion can lift him up; but pity the one who falls without another to help him up!", "kjv": "Two are better than one; because they have a good reward for their labour. For if they fall, the one will lift up his fellow: but woe to him that is alone when he falleth; for he hath not another to help him up.", "nheb": "Two are better than one, because they have a good reward for their labor. For if they fall, the one will lift up his fellow; but woe to him who is alone when he falls, and doesn't have another to lift him up."}, {"r": "James 1:2–3", "bsb": "Consider it pure joy, my brothers, when you encounter trials of many kinds, because you know that the testing of your faith develops perseverance.", "kjv": "My brethren, count it all joy when ye fall into divers temptations; Knowing this, that the trying of your faith worketh patience.", "nheb": "Count it all joy, my brothers, when you fall into various temptations, knowing that the testing of your faith produces endurance."}, {"r": "Proverbs 16:9", "bsb": "A man’s heart plans his course, but the LORD determines his steps.", "kjv": "A man’s heart deviseth his way: but the Lord directeth his steps.", "nheb": "A man's heart plans his course, but the Lord directs his steps."}, {"r": "Psalm 143:8", "bsb": "Let me hear Your loving devotion in the morning, for I have put my trust in You. Teach me the way I should walk, for to You I lift up my soul.", "kjv": "Cause me to hear thy lovingkindness in the morning; for in thee do I trust: cause me to know the way wherein I should walk; for I lift up my soul unto thee.", "nheb": "Cause me to hear your loving kindness in the morning, for I trust in you. Cause me to know the way in which I should walk, for I lift up my soul to you."}, {"r": "1 Peter 5:7", "bsb": "Cast all your anxiety on Him, because He cares for you.", "kjv": "Casting all your care upon him; for he careth for you.", "nheb": "…casting all your worries on him, because he cares for you."}, {"r": "Hebrews 12:2", "bsb": "Let us fix our eyes on Jesus, the author and perfecter of our faith, who for the joy set before Him endured the cross, scorning its shame, and sat down at the right hand of the throne of God.", "kjv": "Looking unto Jesus the author and finisher of our faith; who for the joy that was set before him endured the cross, despising the shame, and is set down at the right hand of the throne of God.", "nheb": "…looking to Jesus, the author and perfecter of faith, who for the joy that was set before him endured the cross, disregarding its shame, and has sat down at the right hand of the throne of God."}, {"r": "Ephesians 2:10", "bsb": "For we are God’s workmanship, created in Christ Jesus to do good works, which God prepared in advance as our way of life.", "kjv": "For we are his workmanship, created in Christ Jesus unto good works, which God hath before ordained that we should walk in them.", "nheb": "For we are his workmanship, created in Christ Jesus for good works, which God prepared before that we would walk in them."}, {"r": "1 Corinthians 10:13", "bsb": "No temptation has seized you except what is common to man. And God is faithful; He will not let you be tempted beyond what you can bear. But when you are tempted, He will also provide an escape, so that you can stand up under it.", "kjv": "There hath no temptation taken you but such as is common to man: but God is faithful, who will not suffer you to be tempted above that ye are able; but will with the temptation also make a way to escape, that ye may be able to bear it.", "nheb": "No temptation has taken you except what is common to man. God is faithful, who will not allow you to be tempted above what you are able, but will with the temptation also make the way of escape, that you may be able to endure it."}, {"r": "1 Corinthians 16:13", "bsb": "Be on the alert. Stand firm in the faith. Be men of courage. Be strong.", "kjv": "Watch ye, stand fast in the faith, quit you like men, be strong.", "nheb": "Watch! Stand firm in the faith! Be courageous! Be strong!"}, {"r": "1 Timothy 6:12", "bsb": "Fight the good fight of the faith. Take hold of the eternal life to which you were called when you made the good confession before many witnesses.", "kjv": "Fight the good fight of faith, lay hold on eternal life, whereunto thou art also called, and hast professed a good profession before many witnesses.", "nheb": "Fight the good fight of faith. Lay hold of the eternal life to which you were called, and you confessed the good confession in the sight of many witnesses."}, {"r": "Psalm 63:1", "bsb": "A Psalm of David, when he was in the Wilderness of Judah. O God, You are my God. Earnestly I seek You; my soul thirsts for You. My body yearns for You in a dry and weary land without water.", "kjv": "A Psalm of David, when he was in the wilderness of Judah. O God, thou art my God; early will I seek thee: my soul thirsteth for thee, my flesh longeth for thee in a dry and thirsty land, where no water is…", "nheb": "A Psalm by David, when he was in the desert of Judah. God, you are my God. I will earnestly seek you. My soul thirsts for you. My flesh longs for you, in a dry and weary land, where there is no water."}, {"r": "Hebrews 12:1", "bsb": "Therefore, since we are surrounded by such a great cloud of witnesses, let us throw off every encumbrance and the sin that so easily entangles, and let us run with endurance the race set out for us.", "kjv": "Wherefore seeing we also are compassed about with so great a cloud of witnesses, let us lay aside every weight, and the sin which doth so easily beset us, and let us run with patience the race that is set before us…", "nheb": "Therefore let us also, seeing we are surrounded by so great a cloud of witnesses, lay aside every weight and the sin which so easily entangles us, and let us run with patience the race that is set before us…"}, {"r": "Psalm 118:24", "bsb": "This is the day that the LORD has made; we will rejoice and be glad in it.", "kjv": "This is the day which the Lord hath made; we will rejoice and be glad in it.", "nheb": "This is the day that the Lord has made. We will rejoice and be glad in it!"}, {"r": "Psalm 121:1–2", "bsb": "A song of ascents. I lift up my eyes to the hills. From where does my help come? My help comes from the LORD, the Maker of heaven and earth.", "kjv": "A Song of degrees. I will lift up mine eyes unto the hills, from whence cometh my help. My help cometh from the Lord, which made heaven and earth.", "nheb": "A Song of Ascents. I will lift up my eyes to the hills. Where does my help come from? My help comes from the Lord, who made heaven and earth."}, {"r": "Proverbs 13:4", "bsb": "The slacker craves yet has nothing, but the soul of the diligent is fully satisfied.", "kjv": "The soul of the sluggard desireth, and hath nothing: but the soul of the diligent shall be made fat.", "nheb": "The soul of the sluggard desires, and has nothing, but the desire of the diligent shall be fully satisfied."}, {"r": "Psalm 59:16", "bsb": "But I will sing of Your strength and proclaim Your loving devotion in the morning. For You are my fortress, my refuge in times of trouble.", "kjv": "But I will sing of thy power; yea, I will sing aloud of thy mercy in the morning: for thou hast been my defence and refuge in the day of my trouble.", "nheb": "But I will sing of your strength. Yes, I will sing aloud of your loving kindness in the morning. For you have been my high tower, a refuge in the day of my distress."}, {"r": "Romans 5:5", "bsb": "And hope does not disappoint us, because God has poured out His love into our hearts through the Holy Spirit, whom He has given us.", "kjv": "And hope maketh not ashamed; because the love of God is shed abroad in our hearts by the Holy Ghost which is given unto us.", "nheb": "…and hope does not disappoint us, because God's love has been poured out into our hearts through the Holy Spirit who was given to us."}, {"r": "Psalm 34:8", "bsb": "Taste and see that the LORD is good; blessed is the man who takes refuge in Him!", "kjv": "O taste and see that the Lord is good: blessed is the man that trusteth in him.", "nheb": "Oh taste and see that the Lord is good. Blessed is the man who takes refuge in him."}, {"r": "Psalm 42:11", "bsb": "Why are you downcast, O my soul? Why the unease within me? Put your hope in God, for I will yet praise Him, my Savior and my God.", "kjv": "Why art thou cast down, O my soul? and why art thou disquieted within me? hope thou in God: for I shall yet praise him, who is the health of my countenance, and my God.", "nheb": "Why are you in despair, my soul? Why are you disturbed within me? Hope in God! For I shall still praise him, the saving help of my countenance, and my God."}, {"r": "Philippians 4:6–7", "bsb": "Be anxious for nothing, but in everything, by prayer and petition, with thanksgiving, present your requests to God. And the peace of God, which surpasses all understanding, will guard your hearts and your minds in Christ Jesus.", "kjv": "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus.", "nheb": "In nothing be anxious, but in everything, by prayer and petition with thanksgiving, let your requests be made known to God. And the peace of God, which surpasses all understanding, will guard your hearts and your thoughts in Christ Jesus."}, {"r": "Deuteronomy 31:6", "bsb": "Be strong and courageous; do not be afraid or terrified of them, for it is the LORD your God who goes with you; He will never leave you nor forsake you.", "kjv": "Be strong and of a good courage, fear not, nor be afraid of them: for the Lord thy God, he it is that doth go with thee; he will not fail thee, nor forsake thee.", "nheb": "Be strong and courageous, do not be afraid, nor be scared of them: for the Lord your God, he it is who does go with you; he will not fail you, nor forsake you."}, {"r": "Psalm 91:1–2", "bsb": "He who dwells in the shelter of the Most High will abide in the shadow of the Almighty. I will say to the LORD, “You are my refuge and my fortress, my God, in whom I trust.”", "kjv": "He that dwelleth in the secret place of the most High shall abide under the shadow of the Almighty. I will say of the Lord, He is my refuge and my fortress: my God; in him will I trust.", "nheb": "He who dwells in the secret place of the Most High will rest in the shadow of the Almighty. I will say of the Lord, \"He is my refuge and my fortress; my God, in whom I trust.\""}, {"r": "Isaiah 12:2", "bsb": "Surely God is my salvation; I will trust and not be afraid. For the LORD GOD is my strength and my song, and He also has become my salvation.", "kjv": "Behold, God is my salvation; I will trust, and not be afraid: for the Lord Jehovah is my strength and my song; he also is become my salvation.", "nheb": "Behold, God is my salvation. I will trust, and will not be afraid; for Yah, the Lord, is my strength and song; and he has become my salvation."}, {"r": "Psalm 94:19", "bsb": "When anxiety overwhelms me, Your consolation delights my soul.", "kjv": "In the multitude of my thoughts within me thy comforts delight my soul.", "nheb": "In the multitude of my thoughts within me, your comforts delight my soul."}, {"r": "Matthew 6:33", "bsb": "But seek first the kingdom of God and His righteousness, and all these things will be added unto you.", "kjv": "But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.", "nheb": "But seek first his Kingdom, and his righteousness; and all these things will be given to you as well."}, {"r": "Joel 2:25", "bsb": "I will repay you for the years eaten by locusts—the swarming locust, the young locust, the destroying locust, and the devouring locust—My great army that I sent against you.", "kjv": "And I will restore to you the years that the locust hath eaten, the cankerworm, and the caterpiller, and the palmerworm, my great army which I sent among you.", "nheb": "I will restore to you the years that the swarming locust has eaten, the great locust, the grasshopper, and the caterpillar, my great army, which I sent among you."}, {"r": "1 Timothy 4:12", "bsb": "Let no one despise your youth, but set an example for the believers in speech, in conduct, in love, in faith, in purity.", "kjv": "Let no man despise thy youth; but be thou an example of the believers, in word, in conversation, in charity, in spirit, in faith, in purity.", "nheb": "Let no man despise your youth; but be an example to those who believe, in word, in your way of life, in love, in faith, and in purity."}, {"r": "Galatians 5:22–23", "bsb": "But the fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faithfulness, gentleness, and self-control. Against such things there is no law.", "kjv": "But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith, Meekness, temperance: against such there is no law.", "nheb": "But the fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faith, gentleness, and self-control. Against such things there is no law."}, {"r": "2 Corinthians 4:17", "bsb": "For our light and momentary affliction is producing for us an eternal weight of glory that is far beyond comparison.", "kjv": "For our light affliction, which is but for a moment, worketh for us a far more exceeding and eternal weight of glory…", "nheb": "For our light affliction, which is for the moment, works for us more and more exceedingly an eternal weight of glory…"}, {"r": "Exodus 14:14", "bsb": "The LORD will fight for you; you need only to be still.", "kjv": "The Lord shall fight for you, and ye shall hold your peace.", "nheb": "The Lord will fight for you, and you shall be still."}, {"r": "Isaiah 41:13", "bsb": "For I am the LORD your God, who takes hold of your right hand and tells you: Do not fear, I will help you.", "kjv": "For I the Lord thy God will hold thy right hand, saying unto thee, Fear not; I will help thee.", "nheb": "For I, the Lord your God, will hold your right hand, saying to you, 'Do not be afraid. I will help you.'"}, {"r": "1 Timothy 4:8", "bsb": "For physical exercise is of limited value, but godliness is valuable in every way, holding promise for the present life and for the one to come.", "kjv": "For bodily exercise profiteth little: but godliness is profitable unto all things, having promise of the life that now is, and of that which is to come.", "nheb": "For bodily exercise has some value, but godliness has value in all things, having the promise of the life which is now, and of that which is to come."}, {"r": "Joshua 1:9", "bsb": "Have I not commanded you to be strong and courageous? Do not be afraid; do not be discouraged, for the LORD your God is with you wherever you go.", "kjv": "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the Lord thy God is with thee whithersoever thou goest.", "nheb": "Haven't I commanded you? Be strong and of good courage. Do not be afraid, neither be dismayed: for the Lord your God is with you wherever you go."}, {"r": "Ephesians 6:10", "bsb": "Finally, be strong in the Lord and in His mighty power.", "kjv": "Finally, my brethren, be strong in the Lord, and in the power of his might.", "nheb": "Finally, be strong in the Lord, and in the strength of his might."}, {"r": "Matthew 19:26", "bsb": "Jesus looked at them and said, “With man this is impossible, but with God all things are possible.”", "kjv": "But Jesus beheld them, and said unto them, With men this is impossible; but with God all things are possible.", "nheb": "Looking at them, Jesus said, \"With men this is impossible, but with God all things are possible.\""}, {"r": "Romans 15:13", "bsb": "Now may the God of hope fill you with all joy and peace as you believe in Him, so that you may overflow with hope by the power of the Holy Spirit.", "kjv": "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost.", "nheb": "Now may the God of hope fill you with all joy and peace in believing, that you may abound in hope, in the power of the Holy Spirit."}, {"r": "Psalm 90:17", "bsb": "May the favor of the Lord our God rest upon us; establish for us the work of our hands—yes, establish the work of our hands!", "kjv": "And let the beauty of the Lord our God be upon us: and establish thou the work of our hands upon us; yea, the work of our hands establish thou it.", "nheb": "Let the favor of the Lord our God be on us; establish the work of our hands for us; yes, establish the work of our hands."}, {"r": "Joshua 1:8", "bsb": "This Book of the Law must not depart from your mouth; meditate on it day and night, so that you may be careful to do everything written in it. For then you will prosper and succeed in all you do.", "kjv": "This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night, that thou mayest observe to do according to all that is written therein: for then thou shalt make thy way prosperous, and then thou shalt have good success.", "nheb": "This scroll of the Law shall not depart out of your mouth, but you shall meditate on it day and night, that you may observe to do according to all that is written therein: for then you shall make your way prosperous, and then you shall have good success."}, {"r": "1 Corinthians 15:58", "bsb": "Therefore, my beloved brothers, be steadfast and immovable. Always excel in the work of the Lord, because you know that your labor in the Lord is not in vain.", "kjv": "Therefore, my beloved brethren, be ye stedfast, unmoveable, always abounding in the work of the Lord, forasmuch as ye know that your labour is not in vain in the Lord.", "nheb": "Therefore, my beloved brothers, be steadfast, immovable, always abounding in the Lord's work, because you know that your labor is not in vain in the Lord."}, {"r": "Psalm 62:1", "bsb": "For the choirmaster. According to Jeduthun. A Psalm of David. In God alone my soul finds rest; my salvation comes from Him.", "kjv": "To the chief Musician, to Jeduthun, A Psalm of David. Truly my soul waiteth upon God: from him cometh my salvation.", "nheb": "For the Chief Musician. To Jeduthan. A Psalm by David. My soul rests in God alone. My salvation is from him."}, {"r": "Psalm 5:3", "bsb": "In the morning, O LORD, You hear my voice; at daybreak I lay my plea before You and wait in expectation.", "kjv": "My voice shalt thou hear in the morning, O Lord; in the morning will I direct my prayer unto thee, and will look up.", "nheb": "Lord, in the morning you shall hear my voice. In the morning I will lay my requests before you, and will watch expectantly."}, {"r": "Proverbs 27:17", "bsb": "As iron sharpens iron, so one man sharpens another.", "kjv": "Iron sharpeneth iron; so a man sharpeneth the countenance of his friend.", "nheb": "Iron sharpens iron; so a man sharpens his friend's countenance."}, {"r": "Psalm 139:14", "bsb": "I praise You, for I am fearfully and wonderfully made. Marvelous are Your works, and I know this very well.", "kjv": "I will praise thee; for I am fearfully and wonderfully made: marvellous are thy works; and that my soul knoweth right well.", "nheb": "I will give thanks to you, for I am fearfully and wonderfully made. Your works are wonderful. My soul knows that very well."}, {"r": "1 John 4:4", "bsb": "You, little children, are from God and have overcome them, because greater is He who is in you than he who is in the world.", "kjv": "Ye are of God, little children, and have overcome them: because greater is he that is in you, than he that is in the world.", "nheb": "You are of God, little children, and have overcome them; because greater is he who is in you than he who is in the world."}, {"r": "Proverbs 14:23", "bsb": "There is profit in all labor, but mere talk leads only to poverty.", "kjv": "In all labour there is profit: but the talk of the lips tendeth only to penury.", "nheb": "In all hard work there is profit, but the talk of the lips leads only to poverty."}, {"r": "Psalm 18:2", "bsb": "The LORD is my rock, my fortress, and my deliverer. My God is my rock, in whom I take refuge, my shield, and the horn of my salvation, my stronghold.", "kjv": "The Lord is my rock, and my fortress, and my deliverer; my God, my strength, in whom I will trust; my buckler, and the horn of my salvation, and my high tower.", "nheb": "The Lord is my rock, my fortress, and my deliverer; my God, my rock, in whom I take refuge; my shield, and the horn of my salvation, my high tower."}, {"r": "Philippians 3:13–14", "bsb": "Brothers, I do not consider myself yet to have taken hold of it. But one thing I do: Forgetting what is behind and straining toward what is ahead, I press on toward the goal to win the prize of God’s heavenly calling in Christ Jesus.", "kjv": "Brethren, I count not myself to have apprehended: but this one thing I do, forgetting those things which are behind, and reaching forth unto those things which are before, I press toward the mark for the prize of the high calling of God in Christ Jesus.", "nheb": "Brothers, I do not regard myself as yet having taken hold, but one thing I do. Forgetting the things which are behind, and reaching forward to the things which are ahead, I press on toward the goal for the prize of the high calling of God in Christ Jesus."}, {"r": "1 Thessalonians 5:16–18", "bsb": "Rejoice at all times. Pray without ceasing. Give thanks in every circumstance, for this is God’s will for you in Christ Jesus.", "kjv": "Rejoice evermore. Pray without ceasing. In every thing give thanks: for this is the will of God in Christ Jesus concerning you.", "nheb": "Rejoice always. Pray without ceasing. In everything give thanks, for this is the will of God in Christ Jesus toward you."}, {"r": "Psalm 30:5", "bsb": "For His anger is fleeting, but His favor lasts a lifetime. Weeping may stay the night, but joy comes in the morning.", "kjv": "For his anger endureth but a moment; in his favour is life: weeping may endure for a night, but joy cometh in the morning.", "nheb": "For his anger is but for a moment. His favor is for a lifetime. Weeping may stay for the night, but joy comes in the morning."}, {"r": "Hebrews 12:11", "bsb": "No discipline seems enjoyable at the time, but painful. Later on, however, it yields a harvest of righteousness and peace to those who have been trained by it.", "kjv": "Now no chastening for the present seemeth to be joyous, but grievous: nevertheless afterward it yieldeth the peaceable fruit of righteousness unto them which are exercised thereby.", "nheb": "All chastening seems for the present to be not joyous but grievous; yet afterward it yields the peaceful fruit of righteousness to those who have been exercised thereby."}, {"r": "Psalm 16:8", "bsb": "I have set the LORD always before me. Because He is at my right hand, I will not be shaken.", "kjv": "I have set the Lord always before me: because he is at my right hand, I shall not be moved.", "nheb": "I have set the Lord always before me. Because he is at my right hand, I shall not be moved."}, {"r": "Hebrews 11:1", "bsb": "Now faith is the assurance of what we hope for and the certainty of what we do not see.", "kjv": "Now faith is the substance of things hoped for, the evidence of things not seen.", "nheb": "Now faith is assurance of things hoped for, proof of things not seen."}, {"r": "James 4:8", "bsb": "Draw near to God, and He will draw near to you. Cleanse your hands, you sinners, and purify your hearts, you double-minded.", "kjv": "Draw nigh to God, and he will draw nigh to you. Cleanse your hands, ye sinners; and purify your hearts, ye double minded.", "nheb": "Draw near to God, and he will draw near to you. Cleanse your hands, you sinners; and purify your hearts, you double-minded."}, {"r": "Psalm 31:24", "bsb": "Be strong and courageous, all you who hope in the LORD.", "kjv": "Be of good courage, and he shall strengthen your heart, all ye that hope in the Lord.", "nheb": "Be strong, and let your heart take courage, all you who hope in the Lord."}, {"r": "Deuteronomy 31:8", "bsb": "The LORD Himself goes before you; He will be with you. He will never leave you nor forsake you. Do not be afraid or discouraged.", "kjv": "And the Lord, he it is that doth go before thee; he will be with thee, he will not fail thee, neither forsake thee: fear not, neither be dismayed.", "nheb": "The Lord, he it is who does go before you; he will be with you, he will not fail you, neither forsake you: do not be afraid, neither be dismayed."}, {"r": "Psalm 37:5", "bsb": "Commit your way to the LORD; trust in Him, and He will do it.", "kjv": "Commit thy way unto the Lord; trust also in him; and he shall bring it to pass.", "nheb": "Commit your way to the Lord. Trust also in him, and he will do this…"}, {"r": "2 Corinthians 5:7", "bsb": "For we walk by faith, not by sight.", "kjv": "(For we walk by faith, not by sight:)", "nheb": "…for we walk by faith, not by sight."}, {"r": "Romans 8:28", "bsb": "And we know that God works all things together for the good of those who love Him, who are called according to His purpose.", "kjv": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose.", "nheb": "We know that all things work together for good for those who love God, to those who are called according to his purpose."}, {"r": "1 Peter 4:10", "bsb": "As good stewards of the manifold grace of God, each of you should use whatever gift he has received to serve one another.", "kjv": "As every man hath received the gift, even so minister the same one to another, as good stewards of the manifold grace of God.", "nheb": "As each has received a gift, employ it in serving one another, as good managers of the grace of God in its various forms."}, {"r": "Psalm 28:7", "bsb": "The LORD is my strength and my shield; my heart trusts in Him, and I am helped. Therefore my heart rejoices, and I give thanks to Him with my song.", "kjv": "The Lord is my strength and my shield; my heart trusted in him, and I am helped: therefore my heart greatly rejoiceth; and with my song will I praise him.", "nheb": "The Lord is my strength and my shield. My heart has trusted in him, and I am helped. Therefore my heart greatly rejoices. With my song I will thank him."}, {"r": "Romans 5:3–4", "bsb": "Not only that, but we also rejoice in our sufferings, because we know that suffering produces perseverance; perseverance, character; and character, hope.", "kjv": "And not only so, but we glory in tribulations also: knowing that tribulation worketh patience; And patience, experience; and experience, hope…", "nheb": "Not only this, but we also rejoice in our sufferings, knowing that suffering works perseverance; and perseverance, proven character; and proven character, hope…"}, {"r": "1 Chronicles 16:11", "bsb": "Seek out the LORD and His strength; seek His face always.", "kjv": "Seek the Lord and his strength, seek his face continually.", "nheb": "Seek the Lord and his strength. Seek his face forever more."}, {"r": "Isaiah 26:3", "bsb": "You will keep in perfect peace the steadfast of mind, because he trusts in You.", "kjv": "Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee.", "nheb": "You will keep whoever's mind is steadfast in perfect peace, because he trusts in you."}, {"r": "Psalm 27:1", "bsb": "Of David. The LORD is my light and my salvation—whom shall I fear? The LORD is the stronghold of my life—whom shall I dread?", "kjv": "A Psalm of David. The Lord is my light and my salvation; whom shall I fear? the Lord is the strength of my life; of whom shall I be afraid?", "nheb": "By David. The Lord is my light and my salvation. Whom shall I fear? The Lord is the strength of my life. Of whom shall I be afraid?"}, {"r": "Psalm 46:10", "bsb": "“Be still and know that I am God; I will be exalted among the nations, I will be exalted over the earth.”", "kjv": "Be still, and know that I am God: I will be exalted among the heathen, I will be exalted in the earth.", "nheb": "\"Be still, and know that I am God. I will be exalted among the nations. I will be exalted in the earth.\""}, {"r": "1 Peter 5:10", "bsb": "And after you have suffered for a little while, the God of all grace, who has called you to His eternal glory in Christ, will Himself restore you, secure you, strengthen you, and establish you.", "kjv": "But the God of all grace, who hath called us unto his eternal glory by Christ Jesus, after that ye have suffered a while, make you perfect, stablish, strengthen, settle you.", "nheb": "And the God of all grace, who called you to his eternal glory in Christ, after you have suffered a little while, will himself restore, confirm, strengthen and establish you."}, {"r": "1 Corinthians 9:24", "bsb": "Do you not know that in a race all the runners run, but only one receives the prize? Run in such a way as to take the prize.", "kjv": "Know ye not that they which run in a race run all, but one receiveth the prize? So run, that ye may obtain.", "nheb": "Do you not know that those who run in a race all run, but one receives the prize? Run like that, that you may win."}, {"r": "Colossians 3:23", "bsb": "Whatever you do, work at it with your whole being, as for the Lord and not for men…", "kjv": "And whatsoever ye do, do it heartily, as to the Lord, and not unto men…", "nheb": "And whatever you do, work heartily, as for the Lord, and not for men…"}, {"r": "Psalm 73:26", "bsb": "My flesh and my heart may fail, but God is the strength of my heart and my portion forever.", "kjv": "My flesh and my heart faileth: but God is the strength of my heart, and my portion for ever.", "nheb": "My flesh and my heart fails, but God is the strength of my heart and my portion forever."}, {"r": "Romans 8:31", "bsb": "What then shall we say in response to these things? If God is for us, who can be against us?", "kjv": "What shall we then say to these things? If God be for us, who can be against us?", "nheb": "What then shall we say about these things? If God is for us, who can be against us?"}, {"r": "Hebrews 10:36", "bsb": "You need to persevere, so that after you have done the will of God, you will receive what He has promised.", "kjv": "For ye have need of patience, that, after ye have done the will of God, ye might receive the promise.", "nheb": "For you need endurance so that, having done the will of God, you may receive the promise."}, {"r": "John 15:5", "bsb": "I am the vine and you are the branches. The one who remains in Me, and I in him, will bear much fruit. For apart from Me you can do nothing.", "kjv": "I am the vine, ye are the branches: He that abideth in me, and I in him, the same bringeth forth much fruit: for without me ye can do nothing.", "nheb": "I am the vine. You are the branches. He who remains in me, and I in him, the same bears much fruit, for apart from me you can do nothing."}, {"r": "Proverbs 16:3", "bsb": "Commit your works to the LORD and your plans will be achieved.", "kjv": "Commit thy works unto the Lord, and thy thoughts shall be established.", "nheb": "Commit your deeds to the Lord, and your plans shall succeed."}, {"r": "Psalm 55:22", "bsb": "Cast your burden upon the LORD and He will sustain you; He will never let the righteous be shaken.", "kjv": "Cast thy burden upon the Lord, and he shall sustain thee: he shall never suffer the righteous to be moved.", "nheb": "Cast your burden on the Lord, and he will sustain you. He will never allow the righteous to be moved."}, {"r": "Psalm 40:1–2", "bsb": "For the choirmaster. A Psalm of David. I waited patiently for the LORD; He inclined to me and heard my cry. He lifted me up from the pit of despair, out of the miry clay; He set my feet upon a rock, and made my footsteps firm.", "kjv": "To the chief Musician, A Psalm of David. I waited patiently for the Lord; and he inclined unto me, and heard my cry. He brought me up also out of an horrible pit, out of the miry clay, and set my feet upon a rock, and established my goings.", "nheb": "For the Chief Musician. A Psalm by David. I waited patiently for the Lord. He turned to me, and heard my cry. He brought me up also out of a horrible pit, out of the miry clay. He set my feet on a rock, and gave me a firm place to stand."}, {"r": "Psalm 37:23–24", "bsb": "The steps of a man are ordered by the LORD who takes delight in his journey. Though he falls, he will not be overwhelmed, for the LORD is holding his hand.", "kjv": "The steps of a good man are ordered by the Lord: and he delighteth in his way. Though he fall, he shall not be utterly cast down: for the Lord upholdeth him with his hand.", "nheb": "A man's goings are established by the Lord. He delights in his way. Though he stumble, he shall not fall, for the Lord holds him up with his hand."}, {"r": "Psalm 145:18", "bsb": "The LORD is near to all who call on Him, to all who call out to Him in truth.", "kjv": "The Lord is nigh unto all them that call upon him, to all that call upon him in truth.", "nheb": "The Lord is near to all those who call on him, to all who call on him in truth."}, {"r": "Proverbs 24:16", "bsb": "For though a righteous man may fall seven times, he still gets up; but the wicked stumble in bad times.", "kjv": "For a just man falleth seven times, and riseth up again: but the wicked shall fall into mischief.", "nheb": "…for a righteous man falls seven times, and rises up again; but the wicked are overthrown by calamity."}, {"r": "Psalm 34:18", "bsb": "The LORD is near to the brokenhearted; He saves the contrite in spirit.", "kjv": "The Lord is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit.", "nheb": "The Lord is near to those who have a broken heart, and saves those who have a crushed spirit."}, {"r": "2 Corinthians 12:9", "bsb": "But He said to me, “My grace is sufficient for you, for My power is perfected in weakness.” Therefore I will boast all the more gladly in my weaknesses, so that the power of Christ may rest on me.", "kjv": "And he said unto me, My grace is sufficient for thee: for my strength is made perfect in weakness. Most gladly therefore will I rather glory in my infirmities, that the power of Christ may rest upon me.", "nheb": "He has said to me, \"My grace is sufficient for you, for power is made perfect in weakness.\" Most gladly therefore I will rather glory in my weaknesses, that the power of Christ may rest on me."}, {"r": "Lamentations 3:22–23", "bsb": "Because of the loving devotion of the LORD we are not consumed, for His mercies never fail. They are new every morning; great is Your faithfulness!", "kjv": "It is of the Lord’s mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.", "nheb": "The Lord's faithful love does not cease; his compassion does not fail. They are new every morning; great is your faithfulness."}, {"r": "Romans 12:1", "bsb": "Therefore I urge you, brothers, on account of God’s mercy, to offer your bodies as living sacrifices, holy and pleasing to God, which is your spiritual service of worship.", "kjv": "I beseech you therefore, brethren, by the mercies of God, that ye present your bodies a living sacrifice, holy, acceptable unto God, which is your reasonable service.", "nheb": "Therefore I urge you, brothers, by the mercies of God, to present your bodies a living sacrifice, holy, acceptable to God, which is your spiritual service."}, {"r": "John 16:33", "bsb": "I have told you these things so that in Me you may have peace. In the world you will have tribulation. But take courage; I have overcome the world!", "kjv": "These things I have spoken unto you, that in me ye might have peace. In the world ye shall have tribulation: but be of good cheer; I have overcome the world.", "nheb": "I have told you these things, that in me you may have peace. In the world you have oppression; but cheer up! I have overcome the world."}, {"r": "Proverbs 4:23", "bsb": "Guard your heart with all diligence, for from it flow springs of life.", "kjv": "Keep thy heart with all diligence; for out of it are the issues of life.", "nheb": "Keep your heart with all diligence, for out of it is the wellspring of life."}, {"r": "2 Timothy 4:7", "bsb": "I have fought the good fight, I have finished the race, I have kept the faith.", "kjv": "I have fought a good fight, I have finished my course, I have kept the faith…", "nheb": "I have fought the good fight. I have finished the course. I have kept the faith."}, {"r": "Hebrews 13:6", "bsb": "So we say with confidence: “The Lord is my helper; I will not be afraid. What can man do to me?”", "kjv": "So that we may boldly say, The Lord is my helper, and I will not fear what man shall do unto me.", "nheb": "So that with good courage we say, \"The Lord is my helper. I will not fear. What can man do to me?\""}, {"r": "Matthew 11:28", "bsb": "Come to Me, all you who are weary and burdened, and I will give you rest.", "kjv": "Come unto me, all ye that labour and are heavy laden, and I will give you rest.", "nheb": "Come to me, all you who labor and are heavily burdened, and I will give you rest."}, {"r": "Nehemiah 8:10", "bsb": "Do not grieve, for the joy of the LORD is your strength.", "kjv": "…neither be ye sorry; for the joy of the Lord is your strength.", "nheb": "Do not be grieved; for the joy of the Lord is your strength."}, {"r": "Jeremiah 17:7", "bsb": "But blessed is the man who trusts in the LORD, whose confidence is in Him.", "kjv": "Blessed is the man that trusteth in the Lord, and whose hope the Lord is.", "nheb": "Blessed is the man who trusts in the Lord, and whose trust the Lord is."}, {"r": "1 Corinthians 9:25", "bsb": "Everyone who competes in the games trains with strict discipline. They do it for a crown that is perishable, but we do it for a crown that is imperishable.", "kjv": "And every man that striveth for the mastery is temperate in all things. Now they do it to obtain a corruptible crown; but we an incorruptible.", "nheb": "Every man who strives in the games exercises self-control in all things. Now they do it to receive a corruptible crown, but we an incorruptible."}, {"r": "Isaiah 58:11", "bsb": "The LORD will always guide you; He will satisfy you in a sun-scorched land and strengthen your frame. You will be like a well-watered garden, like a spring whose waters never fail.", "kjv": "And the Lord shall guide thee continually, and satisfy thy soul in drought, and make fat thy bones: and thou shalt be like a watered garden, and like a spring of water, whose waters fail not.", "nheb": "…and the Lord will guide you continually, and satisfy your soul in dry places, and make strong your bones; and you shall be like a watered garden, and like a spring of water, whose waters do not fail."}, {"r": "Micah 6:8", "bsb": "He has shown you, O man, what is good. And what does the LORD require of you but to act justly, to love mercy, and to walk humbly with your God?", "kjv": "He hath shewed thee, O man, what is good; and what doth the Lord require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?", "nheb": "He has shown you, O man, what is good. What does the Lord require of you, but to act justly, to love mercy, and to walk humbly with your God?"}, {"r": "1 Corinthians 6:19–20", "bsb": "Do you not know that your body is a temple of the Holy Spirit who is in you, whom you have received from God? You are not your own; you were bought at a price. Therefore glorify God with your body.", "kjv": "What? know ye not that your body is the temple of the Holy Ghost which is in you, which ye have of God, and ye are not your own? For ye are bought with a price: therefore glorify God in your body, and in your spirit, which are God’s.", "nheb": "Or do you not know that your body is a temple of the Holy Spirit which is in you, which you have from God? You are not your own, for you were bought with a price. Therefore glorify God in your body."}, {"r": "James 1:22", "bsb": "Be doers of the word, and not hearers only. Otherwise, you are deceiving yourselves.", "kjv": "But be ye doers of the word, and not hearers only, deceiving your own selves.", "nheb": "But be doers of the word, and not only hearers, deluding your own selves."}, {"r": "Psalm 19:14", "bsb": "May the words of my mouth and the meditation of my heart be pleasing in Your sight, O LORD, my Rock and my Redeemer.", "kjv": "Let the words of my mouth, and the meditation of my heart, be acceptable in thy sight, O Lord, my strength, and my redeemer.", "nheb": "Let the words of my mouth and the meditation of my heart be acceptable in your sight, Lord, my rock, and my redeemer."}, {"r": "Matthew 6:34", "bsb": "Therefore do not worry about tomorrow, for tomorrow will worry about itself. Today has enough trouble of its own.", "kjv": "Take therefore no thought for the morrow: for the morrow shall take thought for the things of itself. Sufficient unto the day is the evil thereof.", "nheb": "Therefore do not be anxious for tomorrow, for tomorrow will be anxious for itself. Each day has enough trouble of its own."}, {"r": "2 Timothy 1:7", "bsb": "For God has not given us a spirit of fear, but of power, love, and self-control.", "kjv": "For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.", "nheb": "For God did not give us a spirit of fear, but of power, love, and self-control."}, {"r": "Isaiah 40:31", "bsb": "But those who wait upon the LORD will renew their strength; they will mount up with wings like eagles; they will run and not grow weary, they will walk and not faint.", "kjv": "But they that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.", "nheb": "But those who wait for the Lord will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint."}, {"r": "Psalm 46:1", "bsb": "For the choirmaster. Of the sons of Korah. According to Alamoth. A song. God is our refuge and strength, an ever-present help in times of trouble.", "kjv": "To the chief Musician for the sons of Korah, A Song upon Alamoth. God is our refuge and strength, a very present help in trouble.", "nheb": "For the Chief Musician. By the sons of Korah. According to Alamoth. God is our refuge and strength, a very present help in trouble."}, {"r": "Proverbs 21:5", "bsb": "The plans of the diligent bring plenty, as surely as haste leads to poverty.", "kjv": "The thoughts of the diligent tend only to plenteousness; but of every one that is hasty only to want.", "nheb": "The plans of the diligent surely lead to profit; and everyone who is hasty surely rushes to poverty."}, {"r": "Psalm 23:4", "bsb": "Even though I walk through the valley of the shadow of death, I will fear no evil, for You are with me; Your rod and Your staff, they comfort me.", "kjv": "Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.", "nheb": "Even though I walk through the valley of the shadow of death, I will fear no evil, for you are with me. Your rod and your staff, they comfort me."}, {"r": "Jeremiah 29:11", "bsb": "For I know the plans I have for you, declares the LORD, plans to prosper you and not to harm you, to give you a future and a hope.", "kjv": "For I know the thoughts that I think toward you, saith the Lord, thoughts of peace, and not of evil, to give you an expected end.", "nheb": "For I know the plans that I have for you,' says the Lord, 'plans for your welfare, and not for calamity, to give you hope and a future."}, {"r": "Romans 8:37", "bsb": "No, in all these things we are more than conquerors through Him who loved us.", "kjv": "Nay, in all these things we are more than conquerors through him that loved us.", "nheb": "No, in all these things, we are more than conquerors through him who loved us."}, {"r": "Colossians 3:17", "bsb": "And whatever you do, in word or deed, do it all in the name of the Lord Jesus, giving thanks to God the Father through Him.", "kjv": "And whatsoever ye do in word or deed, do all in the name of the Lord Jesus, giving thanks to God and the Father by him.", "nheb": "Whatever you do, in word or in deed, do all in the name of the Lord Jesus, giving thanks to God the Father, through him."}, {"r": "Galatians 2:20", "bsb": "I have been crucified with Christ, and I no longer live, but Christ lives in me. The life I live in the body, I live by faith in the Son of God, who loved me and gave Himself up for me.", "kjv": "I am crucified with Christ: nevertheless I live; yet not I, but Christ liveth in me: and the life which I now live in the flesh I live by the faith of the Son of God, who loved me, and gave himself for me.", "nheb": "I have been crucified with Christ, and it is no longer I that live, but Christ living in me. That life which I now live in the flesh, I live by faith in the Son of God, who loved me, and gave himself up for me."}, {"r": "Ecclesiastes 9:10", "bsb": "Whatever you find to do with your hands, do it with all your might, for in Sheol, where you are going, there is no work or planning or knowledge or wisdom.", "kjv": "Whatsoever thy hand findeth to do, do it with thy might; for there is no work, nor device, nor knowledge, nor wisdom, in the grave, whither thou goest.", "nheb": "Whatever your hand finds to do, do it with your might; for there is no work, nor device, nor knowledge, nor wisdom, in Sheol, where you are going."}, {"r": "Zephaniah 3:17", "bsb": "The LORD your God is among you; He is mighty to save. He will rejoice over you with gladness; He will quiet you with His love; He will rejoice over you with singing.", "kjv": "The Lord thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing.", "nheb": "The Lord, your God, is in the midst of you, a mighty one who will save. He will rejoice over you with joy. He will calm you in his love. He will rejoice over you with singing."}, {"r": "Philippians 4:13", "bsb": "I can do all things through Christ who gives me strength.", "kjv": "I can do all things through Christ which strengtheneth me.", "nheb": "I can do all things through him who strengthens me."}, {"r": "2 Corinthians 12:10", "bsb": "That is why, for the sake of Christ, I delight in weaknesses, in insults, in hardships, in persecutions, in difficulties. For when I am weak, then I am strong.", "kjv": "Therefore I take pleasure in infirmities, in reproaches, in necessities, in persecutions, in distresses for Christ’s sake: for when I am weak, then am I strong.", "nheb": "Therefore I take pleasure in weaknesses, in injuries, in necessities, in persecutions, in distresses, for Christ's sake. For when I am weak, then am I strong."}, {"r": "1 Corinthians 13:7", "bsb": "It bears all things, believes all things, hopes all things, endures all things.", "kjv": "Beareth all things, believeth all things, hopeth all things, endureth all things.", "nheb": "…bears all things, believes all things, hopes all things, endures all things."}, {"r": "Hebrews 10:23", "bsb": "Let us hold resolutely to the hope we profess, for He who promised is faithful.", "kjv": "Let us hold fast the profession of our faith without wavering; (for he is faithful that promised;)", "nheb": "…let us hold fast the confession of our hope without wavering; for he who promised is faithful."}, {"r": "Hebrews 12:12", "bsb": "Therefore strengthen your limp hands and weak knees.", "kjv": "Wherefore lift up the hands which hang down, and the feeble knees…", "nheb": "Therefore, lift up the hands that hang down and the feeble knees…"}, {"r": "Galatians 6:9", "bsb": "Let us not grow weary in well-doing, for in due time we will reap a harvest if we do not give up.", "kjv": "And let us not be weary in well doing: for in due season we shall reap, if we faint not.", "nheb": "Let us not be weary in doing good, for we will reap in due season, if we do not give up."}, {"r": "Romans 12:11", "bsb": "Do not let your zeal subside; keep your spiritual fervor, serving the Lord.", "kjv": "Not slothful in business; fervent in spirit; serving the Lord…", "nheb": "…not lagging in diligence; fervent in spirit; serving the Lord…"}, {"r": "Revelation 21:5", "bsb": "And the One seated on the throne said, “Behold, I make all things new.” Then He said, “Write this down, for these words are faithful and true.”", "kjv": "And he that sat upon the throne said, Behold, I make all things new. And he said unto me, Write: for these words are true and faithful.", "nheb": "He who sits on the throne said, \"Behold, I am making all things new.\" He said, \"Write, for these words are faithful and true.\""}, {"r": "Psalm 147:3", "bsb": "He heals the brokenhearted and binds up their wounds.", "kjv": "He healeth the broken in heart, and bindeth up their wounds.", "nheb": "He heals the broken in heart, and binds up their wounds."}, {"r": "2 Timothy 2:3", "bsb": "Join me in suffering, like a good soldier of Christ Jesus.", "kjv": "Thou therefore endure hardness, as a good soldier of Jesus Christ.", "nheb": "You therefore must share in hardship, as a good soldier of Christ Jesus."}, {"r": "2 Thessalonians 3:3", "bsb": "But the Lord is faithful, and He will strengthen you and guard you from the evil one.", "kjv": "But the Lord is faithful, who shall stablish you, and keep you from evil.", "nheb": "But the Lord is faithful, who will establish you, and guard you from the evil one."}, {"r": "Isaiah 43:2", "bsb": "When you pass through the waters, I will be with you; and when you go through the rivers, they will not overwhelm you. When you walk through the fire, you will not be scorched; the flames will not set you ablaze.", "kjv": "When thou passest through the waters, I will be with thee; and through the rivers, they shall not overflow thee: when thou walkest through the fire, thou shalt not be burned; neither shall the flame kindle upon thee.", "nheb": "When you pass through the waters, I will be with you; and through the rivers, they will not overflow you. When you walk through the fire, you will not be burned, and flame will not scorch you."}, {"r": "Romans 12:12", "bsb": "Be joyful in hope, patient in affliction, persistent in prayer.", "kjv": "Rejoicing in hope; patient in tribulation; continuing instant in prayer…", "nheb": "…rejoicing in hope; enduring in troubles; continuing steadfastly in prayer…"}, {"r": "Psalm 18:32", "bsb": "It is God who arms me with strength and makes my way clear.", "kjv": "It is God that girdeth me with strength, and maketh my way perfect.", "nheb": "For who is God, except the Lord? Who is a rock, besides our God, the God who arms me with strength, and makes my way perfect?", "nhebR": "Psalm 18:31–32"}, {"r": "Proverbs 3:5–6", "bsb": "Trust in the LORD with all your heart, and lean not on your own understanding; in all your ways acknowledge Him, and He will make your paths straight.", "kjv": "Trust in the Lord with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.", "nheb": "Trust in the Lord with all your heart, and do not lean on your own understanding. In all your ways acknowledge him, and he will make your paths straight."}, {"r": "Colossians 3:2", "bsb": "Set your minds on things above, not on earthly things.", "kjv": "Set your affection on things above, not on things on the earth.", "nheb": "Set your mind on the things that are above, not on the things that are on the earth."}, {"r": "1 Thessalonians 5:11", "bsb": "Therefore encourage and build one another up, just as you are already doing.", "kjv": "Wherefore comfort yourselves together, and edify one another, even as also ye do.", "nheb": "Therefore exhort one another, and build each other up, even as you also do."}, {"r": "Philippians 4:8", "bsb": "Finally, brothers, whatever is true, whatever is honorable, whatever is right, whatever is pure, whatever is lovely, whatever is admirable—if anything is excellent or praiseworthy—think on these things.", "kjv": "Finally, brethren, whatsoever things are true, whatsoever things are honest, whatsoever things are just, whatsoever things are pure, whatsoever things are lovely, whatsoever things are of good report; if there be any virtue, and if there be any praise, think on these things.", "nheb": "Finally, brothers, whatever things are true, whatever things are honorable, whatever things are just, whatever things are pure, whatever things are lovely, whatever things are of good report; if there is any virtue, and if there is any praise, think about these things."}, {"r": "Isaiah 30:15", "bsb": "For the Lord GOD, the Holy One of Israel, has said: “By repentance and rest you would be saved; your strength would lie in quiet confidence—but you were not willing.”", "kjv": "For thus saith the Lord God, the Holy One of Israel; In returning and rest shall ye be saved; in quietness and in confidence shall be your strength: and ye would not.", "nheb": "For thus said the Lord God, the Holy One of Israel, \"You will be saved in returning and rest. Your strength will be in quietness and in confidence.\" You refused…"}, {"r": "Matthew 5:16", "bsb": "In the same way, let your light shine before men, that they may see your good deeds and glorify your Father in heaven.", "kjv": "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.", "nheb": "Even so, let your light shine before men; that they may see your good works, and glorify your Father who is in heaven."}, {"r": "2 Corinthians 5:17", "bsb": "Therefore if anyone is in Christ, he is a new creation. The old has passed away. Behold, the new has come!", "kjv": "Therefore if any man be in Christ, he is a new creature: old things are passed away; behold, all things are become new.", "nheb": "Therefore if anyone is in Christ, he is a new creation. The old things have passed away. Behold, new things have come."}, {"r": "Psalm 103:2", "bsb": "Bless the LORD, O my soul, and do not forget all His kind deeds—", "kjv": "Bless the Lord, O my soul, and forget not all his benefits…", "nheb": "Praise the Lord, my soul, and do not forget all his benefits…"}, {"r": "Philippians 4:19", "bsb": "And my God will supply all your needs according to His glorious riches in Christ Jesus.", "kjv": "But my God shall supply all your need according to his riches in glory by Christ Jesus.", "nheb": "My God will supply every need of yours according to his riches in glory in Christ Jesus."}, {"r": "1 John 1:9", "bsb": "If we confess our sins, He is faithful and just to forgive us our sins and to cleanse us from all unrighteousness.", "kjv": "If we confess our sins, he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness.", "nheb": "If we confess our sins, he is faithful and righteous to forgive us the sins, and to cleanse us from all unrighteousness."}, {"r": "John 10:10", "bsb": "The thief comes only to steal and kill and destroy. I have come that they may have life, and have it in all its fullness.", "kjv": "The thief cometh not, but for to steal, and to kill, and to destroy: I am come that they might have life, and that they might have it more abundantly.", "nheb": "The thief only comes to steal, kill, and destroy. I came that they may have life, and may have it abundantly."}, {"r": "Matthew 7:7", "bsb": "Ask, and it will be given to you; seek, and you will find; knock, and the door will be opened to you.", "kjv": "Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened unto you…", "nheb": "Ask, and it will be given you. Seek, and you will find. Knock, and it will be opened for you."}, {"r": "Ephesians 4:32", "bsb": "Be kind and tenderhearted to one another, forgiving each other just as in Christ God forgave you.", "kjv": "And be ye kind one to another, tenderhearted, forgiving one another, even as God for Christ’s sake hath forgiven you.", "nheb": "And be kind to one another, tenderhearted, forgiving each other, just as God also in Christ forgave you."}, {"r": "Proverbs 3:7–8", "bsb": "Be not wise in your own eyes; fear the LORD and turn away from evil. This will bring healing to your body and refreshment to your bones.", "kjv": "Be not wise in thine own eyes: fear the Lord, and depart from evil. It shall be health to thy navel, and marrow to thy bones.", "nheb": "Do not be wise in your own eyes. Fear the Lord, and depart from evil. It will be health to your body, and nourishment to your bones."}, {"r": "Exodus 15:2", "bsb": "The LORD is my strength and my song, and He has become my salvation. He is my God, and I will praise Him, my father’s God, and I will exalt Him.", "kjv": "The Lord is my strength and song, and he is become my salvation: he is my God, and I will prepare him an habitation; my father’s God, and I will exalt him.", "nheb": "Yah is my strength and song. He has become my salvation. This is my God, and I will praise him; my father's God, and I will exalt him."}, {"r": "Romans 8:18", "bsb": "I consider that our present sufferings are not comparable to the glory that will be revealed in us.", "kjv": "For I reckon that the sufferings of this present time are not worthy to be compared with the glory which shall be revealed in us.", "nheb": "For I consider that the sufferings of this present time are not worthy to be compared with the glory which will be revealed toward us."}, {"r": "Mark 9:23", "bsb": "“If You can?” echoed Jesus. “All things are possible to him who believes!”", "kjv": "Jesus said unto him, If thou canst believe, all things are possible to him that believeth.", "nheb": "Jesus said to him, \"'If you can?' All things are possible to him who believes.\""}, {"r": "James 1:12", "bsb": "Blessed is the man who perseveres under trial, because when he has stood the test, he will receive the crown of life that God has promised to those who love Him.", "kjv": "Blessed is the man that endureth temptation: for when he is tried, he shall receive the crown of life, which the Lord hath promised to them that love him.", "nheb": "Blessed is the man who endures temptation, for when he has been approved, he will receive the crown of life, which he promised to those who love him."}, {"r": "Isaiah 40:29", "bsb": "He gives power to the faint and increases the strength of the weak.", "kjv": "He giveth power to the faint; and to them that have no might he increaseth strength.", "nheb": "He gives power to the weak. He increases the strength of him who has no might."}, {"r": "Psalm 23:1", "bsb": "A Psalm of David. The LORD is my shepherd; I shall not want.", "kjv": "A Psalm of David. The Lord is my shepherd; I shall not want.", "nheb": "A Psalm by David. The Lord is my shepherd: I shall lack nothing."}, {"r": "Philippians 2:3", "bsb": "Do nothing out of selfish ambition or empty pride, but in humility consider others more important than yourselves.", "kjv": "Let nothing be done through strife or vainglory; but in lowliness of mind let each esteem other better than themselves.", "nheb": "…doing nothing through rivalry or through conceit, but in humility, each counting others better than himself…"}, {"r": "James 1:5", "bsb": "Now if any of you lacks wisdom, he should ask God, who gives generously to all without finding fault, and it will be given to him.", "kjv": "If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him.", "nheb": "But if any of you lacks wisdom, let him ask of God, who gives to all liberally and without reproach; and it will be given to him."}, {"r": "Ephesians 3:20", "bsb": "Now to Him who is able to do immeasurably more than all we ask or imagine, according to His power that is at work within us…", "kjv": "Now unto him that is able to do exceeding abundantly above all that we ask or think, according to the power that worketh in us…", "nheb": "Now to him who is able to do exceedingly abundantly above all that we ask or think, according to the power that works in us…"}, {"r": "Psalm 119:105", "bsb": "Your word is a lamp to my feet and a light to my path.", "kjv": "נ NUN. Thy word is a lamp unto my feet, and a light unto my path.", "nheb": "Your word is a lamp to my feet, and a light for my path."}, {"r": "Luke 1:37", "bsb": "For no word from God will ever fail.", "kjv": "For with God nothing shall be impossible.", "nheb": "For everything spoken by God is possible."}, {"r": "Hebrews 4:16", "bsb": "Let us then approach the throne of grace with confidence, so that we may receive mercy and find grace to help us in our time of need.", "kjv": "Let us therefore come boldly unto the throne of grace, that we may obtain mercy, and find grace to help in time of need.", "nheb": "Let us therefore draw near with boldness to the throne of grace, that we may receive mercy, and may find grace for help in time of need."}, {"r": "2 Chronicles 15:7", "bsb": "But as for you, be strong; do not be discouraged, for your work will be rewarded.", "kjv": "Be ye strong therefore, and let not your hands be weak: for your work shall be rewarded.", "nheb": "But you be strong, and do not let your hands be slack; for your work shall be rewarded."}];
+const PRAYERS={am:"Lord, thank You for this new morning and for this body. Give me focus for this hour, strength for every set, and the wisdom to know my limits. Keep me safe from injury. Let the discipline I build here carry into my work, my home, and my walk with You. I do this for Your glory. In Jesus’ name, amen.",
+pm:"Lord, thank You for carrying me through today. Help me leave the stress of work here and finish strong. Renew my strength, keep me safe, and send me home with a clear mind and a patient heart for the people waiting for me. In Jesus’ name, amen."};
+let verseShift=0;
+function verseToday(){const d=new Date(),doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);return VERSES[((doy+verseShift)%VERSES.length+VERSES.length)%VERSES.length]}
+const BIBLES={bsb:'Berean Standard Bible (BSB)',nheb:'New Heart English Bible (NHEB)',kjv:'King James Version (KJV)',niv:'NIV (opens Bible Gateway)'};
+function verseHTML(){const v=verseToday(),bv=st.profile.bible||'bsb';
+ const ref=(bv==='nheb'&&v.nhebR)||v.r,gw='https://www.biblegateway.com/passage/?search='+encodeURIComponent(v.r.replace('–','-'))+'&version=NIV';
+ if(bv==='niv')return `<figure class="verse"><blockquote>Today: ${esc(v.r)}</blockquote><a class="vid" href="${gw}" target="_blank" rel="noopener" style="min-height:48px;font-size:16px">Read it in the NIV</a><figcaption><span>Opens Bible Gateway</span><button class="how" data-act="verse" aria-label="Show another verse">Another verse</button></figcaption></figure>`;
+ return `<figure class="verse"><blockquote>${esc(v[bv]||v.bsb)}</blockquote><figcaption><span>${esc(ref)} <small>${esc(bv.toUpperCase())}</small></span><button class="how" data-act="verse" aria-label="Show another verse">Another verse</button></figcaption></figure>`}
+function dayKey(d){return ymd(d)}
+function equipBar(){const cur=st.plan.equip||'mix',o=[['machines','Machines'],['free','Free weights'],['mix','Mix']],pw=pmHome()?'home':'gym';
+ return `<div class="card" style="padding:10px 14px"><div class="sub" style="font-weight:700">Today's equipment</div><div class="chips" style="margin:6px 0 0">${o.map(([k,n])=>`<button class="chip ${cur===k?'on':''}" data-act="equip" data-v="${k}" aria-pressed="${cur===k}">${n}</button>`).join('')}</div><div class="sub" style="font-weight:700;margin-top:10px">Afternoon workout</div><div class="chips" style="margin:6px 0 0">${[['gym','At the gym'],['home','At home · bodyweight + stretch']].map(([k,n])=>`<button class="chip ${pw===k?'on':''}" data-act="pmwhere" data-v="${k}" aria-pressed="${pw===k}">${n}</button>`).join('')}</div></div>`}
+async function setPmWhere(v){
+ if((pmHome()?'home':'gym')===v)return;st.plan.pmWhere=v;st.profile.pmWhere=v;save('profile',st.profile);
+ const done=st.history.sessions.some(x=>x.date===today()&&x.slot==='pm')||(run&&run.slot==='pm');
+ if(!done)delete st.plan.pm;save('plan-'+today(),st.plan);renderToday();
+ if(done){toast('Saved for next time');return}
+ toast(v==='home'?'Building a home workout…':'Building a gym workout…');await buildPlan('pm',true);preload();
+}
+async function setEquip(v){
+ if((st.plan.equip||'mix')===v)return;st.plan.equip=v;save('plan-'+today(),st.plan);renderToday();
+ const todo=['am','pm'].filter(sl=>!st.history.sessions.some(x=>x.date===today()&&x.slot===sl)&&!(run&&run.slot===sl)&&!(sl==='pm'&&pmHome()));
+ if(!sample){toast('Saved. Build a new plan to apply it.');return}
+ toast('Rebuilding with '+(v==='free'?'free weights':v==='machines'?'machines':'a mix')+'…');
+ for(const sl of todo){delete st.plan[sl];await buildPlan(sl,true)}preload();
+}
+function weekStrip(){
+ const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+ const by={};st.history.sessions.forEach(x=>{(by[x.date]=by[x.date]||{})[x.slot]=1});
+ const cells=[];for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dayKey(d),h=by[k]||{};
+  cells.push(`<div class="${k===today()?'today':''}"><i><b class="${h.am?'on':''}"></b><b class="${h.pm?'on2':''}"></b></i>${'MTWTFSS'[i]}</div>`)}
+ // weekday streak
+ let n=0;const c=new Date();c.setHours(0,0,0,0);if(!by[today()])c.setDate(c.getDate()-1);
+ for(let g=0;g<400;g++){const wd=c.getDay();if(wd===0||wd===6){c.setDate(c.getDate()-1);continue}if(by[dayKey(c)]){n++;c.setDate(c.getDate()-1)}else break}
+ const hit=Object.keys(by).filter(k=>k>=weekKey()).length;
+ return `<div class="card" style="padding:12px 14px"><div class="streak"><span>${n?`<b>${n}</b> day streak`:'Start your streak today'}</span><span class="sub">${hit} day${hit===1?'':'s'} this week</span></div><div class="wk" aria-label="This week: top half morning, bottom half afternoon">${cells.join('')}</div><div class="sub" style="font-size:13px">Top = morning · bottom = afternoon · weekends don't break the streak</div></div>`;
+}
+function loadKind(name,equip){const n=(name+' '+(equip||'')).toLowerCase();
+ if(/dumbbell|\bdb\b/.test(n))return 'db';
+ if(/smith/.test(n))return 'smith';
+ if(/leg press|hack squat|t-?bar|plate.?loaded|landmine|sled/.test(n))return 'plate';
+ if(/cable|machine|pulldown|pushdown|leg curl|leg extension|pec deck|stack/.test(n))return 'stack';
+ if(/barbell|bench press|squat|deadlift|overhead press|military|bent-?over row|\brdl\b|romanian|ez.?bar|skull|power clean|hip thrust/.test(n)&&!/goblet|bodyweight|split|bulgarian/.test(n))return 'bar';
+ return ''}
+function platesFor(total,kind){
+ if(!(total>0))return '';
+ if(kind==='db')return `Grab the <b>${esc(total)} lb</b> dumbbells`;
+ if(kind==='stack')return `Set the pin at <b>${esc(total)}</b>`;
+ const bar=kind==='bar'?45:kind==='smith'?20:0;
+ if(kind!=='bar'&&kind!=='smith'&&kind!=='plate')return '';
+ if(total<=bar)return `Just the empty bar (${bar} lb)`;
+ let side=(total-bar)/2;const out=[];
+ for(const p of [45,35,25,10,5,2.5]){while(side>=p-1e-9){out.push(p);side-=p}}
+ const extra=side>0.01?` <span class="sub">(+${Math.round(side*2*10)/10} lb short, closest load)</span>`:'';
+ const cnt={};out.forEach(p=>cnt[p]=(cnt[p]||0)+2);
+ return `<span class="sub">${kind==='plate'?'Plates each side':'Each side of the '+bar+' lb bar'}:</span><br>${out.map(p=>`<span class="plate p${String(p).replace('.','_')}">${p} lb</span>`).join('')}${extra}<div class="sub" style="margin-top:4px">Grab: ${Object.keys(cnt).sort((x,y)=>y-x).map(p=>cnt[p]+' × '+p+' lb').join(', ')}</div>`;
+}
+function areasOf(name){const n=name.toLowerCase(),a=new Set();
+ if(/squat|\bleg|lunge|calf|hamstring|glute|hip thrust|step-?up|deadlift|rdl/.test(n))a.add('legs');
+ if(/bench|chest|\bfly|flye|push-?up|pec|\bdip/.test(n))a.add('chest');
+ if(/shoulder|overhead|lateral|military|arnold|face pull|delt|upright/.test(n))a.add('shoulders');
+ if(/\brow\b|rows|pulldown|pull-?up|chin-?up|deadlift|\blat\b|back ext|shrug/.test(n))a.add('back');
+ if(!/\bleg|hamstring/.test(n)&&/curl|tricep|skull|pushdown|hammer|kickback/.test(n))a.add('arms');
+ if(/plank|crunch|\babs?\b|core|dead bug|carry|sit-?up|twist|hollow|leg raise/.test(n))a.add('core');
+ return a}
+function shortPlan(slot){
+ const plan=st.plan[slot];if(!plan)return;
+ if(plan.full){st.plan[slot]=plan.full;save('plan-'+today(),st.plan);renderToday();toast('Back to the full workout');return}
+ const full=JSON.parse(JSON.stringify(plan)),ex=[];let t=3;
+ plan.exercises.forEach((e,i)=>{const x=Object.assign({},e,{sets:Math.min(e.sets,3),restSec:i<2?Math.min(e.restSec,90):Math.min(e.restSec,60)});
+  const cost=x.sets*(45+x.restSec)/60+1.5;if(ex.length<2||t+cost<=30){ex.push(x);t+=cost}});
+ st.plan[slot]=Object.assign({},plan,{exercises:ex,minutes:30,title:(plan.title||'Workout')+' (short)',full});
+ save('plan-'+today(),st.plan);renderToday();toast('Cut to about 30 minutes · '+ex.length+' exercises');
+}
+const LAYOUT={plate:'plate',sunrise:'plate',contrast:'plate',shop:'shop',field:'shop',calm:'calm',timecard:'timecard'};
+const layout=()=>LAYOUT[document.documentElement.getAttribute('data-style')||'plate']||'plate';
+const repTxt=e=>String(e.reps).replace(/\s*reps?/i,'');
+const shortFocus=plan=>plan&&plan.focus?String(plan.focus).split(/[,:;(]/)[0].split(' ').slice(0,2).join(' '):'';
+function slotInfo(slot){
+ const p=st.profile,plan=st.plan[slot],min=slot==='am'?p.amMin:p.pmMin;
+ const doneS=st.history.sessions.slice().reverse().find(s=>s.date===today()&&s.slot===slot);
+ const gs=((slot==='am'?p.gymStart:p.pmStart)||(slot==='am'?'07:00':'18:00')).split(':'),g0=new Date(2000,0,1,+gs[0]||7,+gs[1]||0),tf=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ const mm=plan&&plan.minutes||min,wsT=tf(new Date(g0.getTime()+mm*60000)),gymT=tf(g0);
+ return{p,plan,min:mm,doneS,wsT,gymT,name:slot==='am'?'Morning':'Afternoon'};
+}
+const buildBtn=(slot,name,cls='btn blue big')=>`<button class="${cls}" data-act="build" data-slot="${slot}">Build ${name.toLowerCase()} workout</button>`;
+const doneTag=d=>d?`<p><span class="pill ok">Punched out ${esc(hm(d.end))} · ${Math.round((d.end-d.start)/60000)} min</span></p>`:'';
+const extras=(slot,plan)=>`${plan.warmup&&plan.warmup.length||plan.finisher?`<details class="wu"><summary>Warm-up and finisher</summary>${plan.warmup&&plan.warmup.length?'<p>Warm-up: '+esc(plan.warmup.join(' · '))+'</p>':''}${plan.finisher?'<p>Finish: '+esc(plan.finisher)+'</p>':''}</details>`:''}<div class="row" style="margin-top:8px">${run&&run.slot===slot?`<button class="btn ghost" data-act="shuffle" data-slot="${slot}" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle what’s left'}</button>`:`<button class="btn ghost" data-act="shuffle" data-slot="${slot}">Shuffle exercises</button>`}<button class="btn ghost" data-act="short" data-slot="${slot}">${plan.full?'Back to full workout':'Short on time · 30 min'}</button><button class="btn ghost" data-act="build" data-slot="${slot}">New plan</button></div>`;
+function slotCard(slot){
+ const {plan,min,doneS,wsT,gymT,name}=slotInfo(slot),L=layout();
+ if(L==='plate'){
+  const when='punch in '+gymT+' · done by '+wsT;
+  let body;
+  if(busy[slot])body=`<p class="busy">Building your ${name.toLowerCase()} workout…</p>`;
+  else if(!plan)body=`<p class="sub">No plan yet for today.</p>`+buildBtn(slot,name);
+  else body=`<ol class="ex">${plan.exercises.map(e=>`<li><div><b>${esc(e.name)}</b><br><span class="sub num">${e.zone?esc(e.zone)+' · ':''}${esc(e.sets)} × ${esc(repTxt(e))}${e.weight?' @ '+esc(e.weight)+' lb':''} · rest ${esc(e.restSec)}s</span>${howBtn(e.name,e.equipment)}</div></li>`).join('')}</ol>${doneTag(doneS)}
+  <button class="btn red big" data-act="start" data-slot="${slot}" style="margin-top:10px">${run&&run.slot===slot?'Back to workout':doneS?'Punch in again':'Punch in · start'}</button>${extras(slot,plan)}`;
+  return `<div class="card slot ${slot}"><div class="shead"><h2>${name} · ${esc(min)} min</h2>${plan?`<span class="pill">${esc(shortFocus(plan)||plan.title)}</span>`:''}</div><p class="sub" style="margin:2px 0 0">${esc(when)}</p>${body}</div>`;
+ }
+ let body;
+ if(busy[slot])body=`<p class="busy">Building your ${name.toLowerCase()} workout…</p>`;
+ else if(!plan)body=`<p class="sub">No plan yet for today.</p>`+buildBtn(slot,name);
+ else body=`<div class="rows">${plan.exercises.map(e=>`<div>${esc(e.name)}${howBtn(e.name,e.equipment)}</div><div>${esc(e.sets)}×${esc(repTxt(e))}${e.weight?' · '+esc(e.weight):''}</div>`).join('')}</div>${doneTag(doneS)}
+ <button class="btn red big" data-act="start" data-slot="${slot}">${run&&run.slot===slot?'Back to workout':doneS?'Punch in again':'Punch in'}</button>${extras(slot,plan)}`;
+ const sub='Punch in '+gymT+' · clock out by '+wsT;
+ return `<div class="card slot ${slot}"><div class="shead"><h2>${name}${plan&&shortFocus(plan)?' · '+esc(shortFocus(plan)):''}</h2><span class="smin">${esc(min)} min</span></div><p class="sub" style="margin:2px 0 0">${esc(sub)}</p>${body}</div>`;
+}
+function calmToday(){
+ const am=slotInfo('am'),pm=slotInfo('pm');
+ const slot=!am.doneS?'am':!pm.doneS?'pm':null,other=slot==='am'?'pm':'am';
+ let big;
+ if(!slot)big=`<div class="calm-big"><div class="calm-name">Both workouts done.</div><p class="sub">${doneTag(am.doneS)}${doneTag(pm.doneS)}</p><button class="btn ghost" data-act="start" data-slot="pm">Do afternoon again</button></div>`;
+ else{
+  const I=slotInfo(slot),plan=I.plan;
+  if(busy[slot])big=`<div class="calm-big"><p class="busy">Building your ${I.name.toLowerCase()} workout…</p></div>`;
+  else if(!plan)big=`<div class="calm-big"><span class="calm-pill">${I.name} · ${esc(I.min)} min</span><div class="calm-name">Ready when you are.</div>${buildBtn(slot,I.name,'btn red big')}</div>`;
+  else{const e=plan.exercises[0];
+   big=`<div class="calm-big"><div class="shead"><span class="calm-pill">${I.name} · ${esc(shortFocus(plan)||plan.title)} · ${esc(I.min)} min</span><span class="sub">1 of ${plan.exercises.length}</span></div>
+   <div class="calm-name">${esc(e.name)}<div style="font-size:16px">${howBtn(e.name,e.equipment)}</div></div>
+   <div class="calm-tiles"><div><b>${esc(e.sets)}</b><span>sets</span></div><div><b>${esc(repTxt(e))}</b><span>reps</span></div><div><b>${e.weight?esc(e.weight):'—'}</b><span>lb</span></div></div>
+   ${e.cue?`<p class="sub" style="margin:0">${esc(e.cue)}</p>`:''}
+   <button class="btn red big" data-act="start" data-slot="${slot}">Start workout</button></div>
+   ${plan.exercises.length>1?`<div class="sub" style="font-weight:600;margin:14px 0 4px">Then</div><div class="calm-then">${plan.exercises.slice(1).map(x=>`<div><span>${esc(x.name)}${howBtn(x.name,x.equipment)}</span><span class="sub num">${esc(x.sets)} × ${x.weight?esc(x.weight)+' lb':esc(repTxt(x))}</span></div>`).join('')}</div>`:''}
+   ${extras(slot,plan)}`;}
+ }
+ const O=slotInfo(other);
+ const banner=slot?`<div class="calm-banner"><b>${O.name}, ${esc(O.min)} min:</b> ${O.plan?esc(O.plan.exercises.map(x=>x.name).slice(0,4).join(', ')):'not built yet'} ${O.plan?'':`<button class="btn ghost" data-act="build" data-slot="${other}" style="margin-top:8px;width:100%">Build it</button>`}</div>`:'';
+ return big+banner;
+}
+function tcRows(slot){
+ const I=slotInfo(slot),plan=I.plan;if(!plan)return '';
+ const src=run&&run.slot===slot?run.log:I.doneS?I.doneS.exercises:[];
+ const t=(n,k)=>{const l=src.find(x=>x.name===n);return l&&l[k]?esc(hm(l[k]).replace(/\s?[AP]M/i,'')):''};
+ return `<div class="tc-table"><div class="h">Exercise</div><div class="h c">IN</div><div class="h c">OUT</div>${plan.exercises.map((e,i)=>`${e.zone&&e.zone!==(plan.exercises[i-1]||{}).zone?`<div style="grid-column:1/-1;font:700 13px var(--head);text-transform:uppercase;color:var(--red);background:color-mix(in srgb,var(--ink) 6%,var(--bg))">${esc(e.zone)} section</div>`:''}<div>${esc(e.name)} ${esc(e.sets)}×${esc(repTxt(e))}${e.weight?' '+esc(e.weight):''}${howBtn(e.name,e.equipment)}</div><div class="c stamp">${t(e.name,'start')}</div><div class="c stamp">${t(e.name,'end')}</div>`).join('')}</div>`;
+}
+function tcShift(slot){
+ const I=slotInfo(slot),plan=I.plan,tag=slot==='am'?'AM':'PM';
+ const head=`<div class="tc-shift">${tag} shift${plan&&shortFocus(plan)?' · '+esc(shortFocus(plan)):''} · ${esc(I.min)} min</div>`;
+ if(busy[slot])return head+`<p class="busy">Building your ${I.name.toLowerCase()} workout…</p>`;
+ if(!plan)return head+buildBtn(slot,I.name,'btn big');
+ const el=run&&run.slot===slot?mmss(Date.now()-run.start):I.doneS?mmss(I.doneS.end-I.doneS.start):'0:00';
+ return head+tcRows(slot)+`<div class="shead" style="align-items:center;margin:8px 0"><span>Shift clock</span><span class="tc-clock num">${el}</span></div>
+ <button class="btn big" data-act="start" data-slot="${slot}">${run&&run.slot===slot?'Back to workout':I.doneS?'Punch in again':'Punch in'}</button>${extras(slot,plan)}`;
+}
+function renderToday(){
+ const d=new Date(),hist=st.history.sessions.slice(-8).reverse(),L=layout();
+ const wk=st.history.sessions.filter(s=>s.date>=weekKey());
+ const cd=calibDay(),calBan=st.profile.startDate&&cd<=7?`<div class="card" style="border-left:6px solid var(--red)"><b>Week 1: finding your weights · day ${cd} of 7</b><p class="sub" style="margin:4px 0 0">Weights start light on purpose. After each set, tap how it felt and the next set adjusts. What feels right gets saved as your working weight.</p></div>`:'';
+ const setup=calBan+(!st.profile.weight?`<div class="card"><b>Start in Me:</b> add your weight, height and age so workouts and macros fit you. Then scan your gym in Gym.</div>`:'');
+ const card=`<h3>Time card</h3>${hist.length?hist.map(s=>`<div class="check"><span class="grow"><b>${esc(s.date)}</b> ${s.slot==='am'?'AM':'PM'} · ${esc(s.focus||'')}</span><span class="num sub">${esc(hm(s.start))}–${esc(hm(s.end))} · ${Math.round((s.end-s.start)/60000)} min</span></div>`).join(''):'<p class="sub">Finished workouts show here with punch-in and punch-out times.</p>'}`;
+ const stats=`${wk.length} session${wk.length===1?'':'s'} this week · ${Math.round(wk.reduce((a,s)=>a+(s.end-s.start),0)/60000)} min trained`;
+ let html;
+ if(L==='calm')html=`<div class="sub" style="margin-top:14px">${DAYS[d.getDay()]}, ${d.toLocaleDateString([],{month:'long',day:'numeric'})}</div><h2 class="calm-h">One thing next.</h2>${setup}${calmToday()}${card}`;
+ else if(L==='timecard')html=`<div class="tc-top"><div><b>Week of ${esc(weekKey())}</b><div class="sub">${stats}</div></div><div class="tc-day">${DAYS[d.getDay()].slice(0,3)}</div></div>${setup}${tcShift('am')}<div class="tc-sep"></div>${tcShift('pm')}${card}`;
+ else if(L==='shop')html=`<div class="sub" style="margin:6px 0 2px">${DAYS[d.getDay()].slice(0,3)} ${d.toLocaleDateString([],{month:'short',day:'numeric'})} · ${stats}</div>${setup}${slotCard('am')}${slotCard('pm')}${card}`;
+ else html=`<h2 style="margin-top:12px">${DAYS[d.getDay()]}, ${d.toLocaleDateString([],{month:'long',day:'numeric'})}</h2><p class="sub" style="margin:0">${stats}</p>${setup}${slotCard('am')}${slotCard('pm')}${card}`;
+ const fri=new Date().getDay()===5?`<div class="card" style="border-left:6px solid var(--blue)"><b>Friday wrap-up is ready</b><p class="sub" style="margin:4px 0 8px">See your week: workouts, weight gains, groceries vs budget.</p><button class="btn blue" data-act="gowrap">Open wrap-up</button></div>`:'';
+ $('#v-today').innerHTML=verseHTML()+weekStrip()+equipBar()+fri+html;
+}
+
+/* ---------- how-to ---------- */
+const num=v=>{v=+v;return isFinite(v)?Math.max(-20,Math.min(220,v)):null};
+function poseSVG(f){
+ const J=f.joints||{},P=k=>{const a=J[k];if(!Array.isArray(a)||a.length<2)return null;const x=num(a[0]),y=num(a[1]);return x==null||y==null?null:[x,y]};
+ const L=(pts,w,o)=>{const ps=pts.map(P);let d='';for(let i=0;i<ps.length-1;i++)if(ps[i]&&ps[i+1])d+=`<line x1="${ps[i][0]}" y1="${ps[i][1]}" x2="${ps[i+1][0]}" y2="${ps[i+1][1]}"/>`;return d?`<g stroke="currentColor" stroke-width="${w}" stroke-linecap="round" opacity="${o}">${d}</g>`:''};
+ let props='';
+ for(const pr of (Array.isArray(f.props)?f.props:[]).slice(0,12)){
+  const c=pr.accent?'var(--red)':'var(--mute)';
+  if(pr.type==='circle'&&num(pr.cx)!=null&&num(pr.cy)!=null)props+=`<circle cx="${num(pr.cx)}" cy="${num(pr.cy)}" r="${Math.max(1,Math.min(30,+pr.r||6))}" fill="${c}"/>`;
+  else if(pr.type==='rect'&&num(pr.x)!=null)props+=`<rect x="${num(pr.x)}" y="${num(pr.y)}" width="${Math.max(1,Math.min(200,+pr.w||10))}" height="${Math.max(1,Math.min(160,+pr.h||10))}" rx="2" fill="${c}"/>`;
+  else if(num(pr.x1)!=null&&num(pr.y2)!=null)props+=`<line x1="${num(pr.x1)}" y1="${num(pr.y1)}" x2="${num(pr.x2)}" y2="${num(pr.y2)}" stroke="${c}" stroke-width="${Math.max(1,Math.min(10,+pr.w||4))}" stroke-linecap="round"/>`;
+ }
+ const h=P('head');
+ return `<svg viewBox="0 0 200 160" role="img" aria-label="${esc(f.label||'Position')}"><line x1="0" y1="152" x2="200" y2="152" stroke="var(--line)" stroke-width="2"/>${props}
+ ${L(['shoulder','elbow2','wrist2'],5,.4)}${L(['hip','knee2','ankle2'],5,.4)}
+ ${L(['shoulder','hip'],6,1)}${L(['hip','knee','ankle'],5,1)}${L(['shoulder','elbow','wrist'],5,1)}
+ ${h?`<circle cx="${h[0]}" cy="${h[1]}" r="9" fill="currentColor"/>`:''}</svg>`;
+}
+const framesHTML=fr=>fr&&fr.length?`<div class="frames">${fr.map((f,i)=>`<div class="frame">${poseSVG(f)}<p><b>${i+1}</b>${esc(f.label||'')}</p></div>`).join('')}</div>`:'';
+async function loadFrames(name,eq,key){
+ const r=await askJSON(`Draw the exercise "${name}"${eq?' (equipment: '+eq+')':''} as 3 or 4 simple side-view stick-figure frames showing the start, middle and end positions (and the return if useful).
+Coordinate box: x 0-200 left to right, y 0-160 top to bottom, the floor is y=152. Figure seen from the side, facing right.
+Joints are [x,y]: head (center), shoulder, hip, near arm elbow + wrist, near leg knee + ankle, far arm elbow2 + wrist2, far leg knee2 + ankle2 (far side may match near side).
+Keep bone lengths constant across frames: head radius 9 so head is ~13 above shoulder, shoulder->hip 46, shoulder->elbow 23, elbow->wrist 22, hip->knee 30, knee->ankle 30. A standing person: head [100,26], shoulder [100,40], hip [100,86], elbow [100,63], wrist [100,85], knee [100,116], ankle [100,146].
+Equipment as props, drawn behind the figure: {"type":"line","x1":0,"y1":0,"x2":0,"y2":0,"w":4} for benches, seats, bars, cables, handles, machine frames; {"type":"circle","cx":0,"cy":0,"r":6,"accent":true} for weight plates or dumbbell heads (accent true for the weight being moved); {"type":"rect","x":0,"y":0,"w":0,"h":0} for pads or a weight stack. The hands must touch the bar/handle and the body must sit or lie on the bench/seat where relevant. Feet on the floor or footplate.
+Each label: under 8 words, what is happening in that frame.
+Return ONLY JSON: {"frames":[{"label":"","joints":{"head":[0,0],"shoulder":[0,0],"hip":[0,0],"elbow":[0,0],"wrist":[0,0],"knee":[0,0],"ankle":[0,0],"elbow2":[0,0],"wrist2":[0,0],"knee2":[0,0],"ankle2":[0,0]},"props":[]}]}`,{modelTier:'default'});
+ const fr=(r&&Array.isArray(r.frames)?r.frames:[]).slice(0,4).map(f=>({label:String(f.label||''),joints:f.joints&&typeof f.joints==='object'?f.joints:{},props:Array.isArray(f.props)?f.props.slice(0,12):[]}));
+ if(!fr.length)throw new Error('no frames');
+ return fr;
+}
+
+async function openHow(name,eq){
+ const box=$('#howin'),key=name.toLowerCase().trim();
+ const yt='https://www.youtube.com/results?search_query='+encodeURIComponent(name+' proper form how to');
+ const draw=(h,msg)=>{box.innerHTML=`<div class="shead"><h2>${esc(name)}</h2><button class="x" data-act="closehow" aria-label="Close">×</button></div>
+ ${eq?`<div class="sub">${esc(eq)}</div>`:''}
+ ${h&&h.frames?framesHTML(h.frames):sample?`<div class="frames"><div class="frame"><div class="fwait">${h&&h.framesFailed?'Drawings unavailable':'Drawing positions…'}</div></div></div>`:''}
+ <a class="vid" href="${yt}" target="_blank" rel="noopener">${PLAY}Watch form videos</a><div class="sub" style="text-align:center">Opens YouTube</div>
+ ${h?`${h.muscles?`<h3>Works</h3><p style="margin:0">${esc(h.muscles)}</p>`:''}
+ ${(h.setup||[]).length?`<h3>Set up</h3><ol>${h.setup.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}
+ ${(h.steps||[]).length?`<h3>Do it</h3><ol>${h.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}
+ ${(h.mistakes||[]).length?`<h3>Avoid</h3><ul>${h.mistakes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+ ${h.tip?`<h3>Tip</h3><p style="margin:0">${esc(h.tip)}</p>`:''}`:`<p class="${msg&&msg.startsWith('Loading')?'busy':'sub'}">${esc(msg||'')}</p>`}
+ <button class="btn ghost big" data-act="closehow" style="margin-top:16px">Close</button>`};
+ $('#how').classList.add('on');
+ openHow.cur=key;
+ const redraw=()=>{if(openHow.cur===key&&$('#how').classList.contains('on'))draw(howto[key])};
+ if(!sample&&!howto[key]){draw(null,'Step-by-step instructions aren’t in this version. The video button still works.');return}
+ if(howto[key])draw(howto[key]);else draw(null,'Loading instructions…');
+ try{await ensureHowText(name,eq);redraw()}
+ catch(e){draw(null,e&&e.code==='rate_limited'?'Claude is busy, try again in a minute. The video button still works.':'Could not load instructions. The video button still works.');return}
+ try{await ensureFrames(name,eq)}catch(e){if(howto[key])howto[key].framesFailed=true}
+ redraw();if(howto[key])delete howto[key].framesFailed;
+}
+const howReq={},frReq={};
+function ensureHowText(name,eq){
+ const key=name.toLowerCase().trim();
+ if(howto[key])return Promise.resolve(howto[key]);
+ if(!sample)return Promise.reject(new Error('no AI'));
+ return howReq[key]=howReq[key]||askJSON(`Explain how to do the gym exercise "${name}"${eq?' (equipment: '+eq+')':''} with good form, for someone training alone. ${st.profile.injuries?'Their injuries/limits: '+st.profile.injuries+'. Mention any adjustment for that if relevant.':''}
+Plain words, each item under 15 words, at most 4 items per list.
+Return ONLY JSON: {"muscles":"main muscles worked","setup":[""],"steps":[""],"mistakes":[""],"tip":"one cue that helps most"}`,{modelTier:'quick'}).then(h=>{
+  howto[key]=Object.assign(howto[key]||{},{muscles:String(h.muscles||''),setup:(h.setup||[]).map(String),steps:(h.steps||[]).map(String),mistakes:(h.mistakes||[]).map(String),tip:String(h.tip||'')});
+  save('howto',howto);return howto[key]}).finally(()=>{delete howReq[key]});
+}
+function ensureFrames(name,eq){
+ const key=name.toLowerCase().trim(),h=howto[key];
+ if(!h)return Promise.reject(new Error('no text'));
+ if(h.frames)return Promise.resolve(h.frames);
+ if(!sample)return Promise.reject(new Error('no AI'));
+ return frReq[key]=frReq[key]||loadFrames(name,eq,key).then(fr=>{howto[key].frames=fr;save('howto',howto);return fr}).finally(()=>{delete frReq[key]});
+}
+/* ---------- daily auto-build + preload ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let preloading=false,autoDay='';
+async function preload(){
+ if(preloading||!sample)return;preloading=true;
+ try{
+  for(const slot of ['am','pm'])for(const e of (st.plan[slot]&&st.plan[slot].exercises)||[]){
+   const key=e.name.toLowerCase().trim();if(howto[key]&&howto[key].frames)continue;
+   try{await ensureHowText(e.name,e.equipment);await ensureFrames(e.name,e.equipment)}
+   catch(err){if(err&&(err.code==='rate_limited'||err.code==='not_granted'))return}
+   await sleep(1200);
+  }
+ }finally{preloading=false}
+}
+async function autoDaily(){
+ const d=today();if(autoDay===d||!sample||!st.profile.weight)return;autoDay=d;
+ if(!st.plan.am&&!busy.am)await buildPlan('am',true);
+ if(!st.plan.pm&&!busy.pm)await buildPlan('pm',true);
+ preload();
+}
+async function newDayCheck(){
+ if(st.planDate===today())return;
+ st.planDate=today();st.plan=(db?await load('plan-'+today()):lsGet('plan-'+today()))||{};
+ renderToday();autoDaily();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newDayCheck()});
+setInterval(newDayCheck,60000);
+
+/* ---------- Gym ---------- */
+let photos=[];
+function renderGym(){
+ const eq=st.gym.equipment,w=st.gym.weights;
+ $('#v-gym').innerHTML=`<div class="card"><h2>Scan your gym</h2>
+ <p class="sub" style="margin-top:0">Take a few wide photos (each area of the gym). Claude lists the equipment so workouts only use what's there.</p>
+ <input type="file" id="ph" accept="image/*" capture="environment" multiple aria-label="Gym photos">
+ <p class="sub" id="phn">${photos.length?photos.length+' photo(s) ready':''}</p>
+ <button class="btn blue big" data-act="scan" ${busy.scan||!sample?'disabled':''}>${busy.scan?'Scanning…':'Scan equipment'}</button>
+ ${!sample?'<p class="sub">Photo scan needs Claude. Add equipment by hand below.</p>':''}</div>
+ <div class="card"><h2>Equipment <span class="pill">${eq.length}</span></h2>
+ <div class="row"><input id="neq" class="grow" placeholder="Add equipment, e.g. Cable crossover" style="flex:1"><button class="btn" data-act="addeq">Add</button></div>
+ ${eq.length?eq.map((e,i)=>`<div class="eq"><div><b>${esc(e.name)}</b><small>${esc(e.type||'')}</small></div><select data-z="${i}" aria-label="Section for ${esc(e.name)}" style="padding:6px;font-size:14px;min-height:40px"><option value="">Section</option>${ZONES.map(z=>`<option ${e.zone===z?'selected':''}>${z}</option>`).join('')}</select><button class="x" data-act="deleq" data-i="${i}" aria-label="Remove ${esc(e.name)}">×</button></div>`).join(''):'<p class="sub">Nothing yet.</p>'}</div>
+ <div class="card"><h2>Working weights</h2><p class="sub" style="margin-top:0">Your starting weight per exercise (lb). These update every time you finish a workout.</p>
+ <div class="row"><input id="nwn" placeholder="Exercise, e.g. Leg press" style="flex:2"><input id="nwv" type="number" inputmode="decimal" placeholder="lb" style="flex:1;min-width:80px"><button class="btn" data-act="addw">Add</button></div>
+ ${Object.keys(w).sort().map(k=>`<div class="eq"><b>${esc(k)}</b><input type="number" inputmode="decimal" value="${esc(w[k])}" data-w="${esc(k)}" aria-label="${esc(k)} weight"><button class="x" data-act="delw" data-k="${esc(k)}" aria-label="Remove">×</button></div>`).join('')||'<p class="sub">None yet. Add your usual weights, or they fill in as you train.</p>'}</div>`;
+}
+async function shrink(file){
+ const img=await createImageBitmap(file);const sc=Math.min(1,1280/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+}
+async function scan(){
+ if(!photos.length){toast('Add a photo first');return}
+ busy.scan=true;renderGym();
+ try{
+  const lim=sample.limits?await sample.limits():{images:true};
+  if(!lim.images)throw new Error('images not allowed here');
+  const blobs=[];for(const f of photos.slice(0,6)){try{blobs.push(await shrink(f))}catch(e){blobs.push(f)}}
+  const r=await askJSON(`List every distinct piece of gym equipment visible in these ${blobs.length} photo(s) of one gym. Use common gym names (e.g. "Lat pulldown machine", "Dumbbells (rack)", "Smith machine", "Cable crossover"). No duplicates. If a weight range is readable (e.g. dumbbells 5-100 lb) put it in notes.
+Return ONLY JSON: {"equipment":[{"name":"","type":"machine|free weights|cardio|bench/rack|other","notes":""}]}`,{images:blobs,modelTier:'default'});
+  const have=new Set(st.gym.equipment.map(e=>e.name.toLowerCase()));
+  let n=0;for(const e of (r.equipment||[])){const name=String(e.name||'').trim();if(name&&!have.has(name.toLowerCase())){st.gym.equipment.push({name,type:String(e.type||'')+(e.notes?' · '+e.notes:'')});have.add(name.toLowerCase());n++}}
+  save('gym',st.gym);photos=[];toast(n+' new item(s) found');
+ }catch(e){toast(e&&e.code==='rate_limited'?'Claude is busy, try again shortly':'Scan failed: '+(e&&e.message||'try another photo'))}
+ busy.scan=false;renderGym();
+}
+
+/* ---------- Meals ---------- */
+function renderMeals(){
+ const m=macros(st.profile),f=st.finance,wk=weekKey();
+ const spent=f.spends.filter(s=>s.week===wk).reduce((a,s)=>a+(+s.amount||0),0),bud=+f.weeklyGroceryBudget||0;
+ const pct=bud?Math.min(100,spent/bud*100):0,mp=st.meals;
+ $('#v-meals').innerHTML=`<div class="card"><h2>Daily targets</h2>
+ ${m?`<div class="tiles"><div class="tile"><b>${m.kcal}</b><span>calories</span></div><div class="tile"><b>${m.protein}g</b><span>protein</span></div><div class="tile"><b>${m.carbs}g</b><span>carbs</span></div><div class="tile"><b>${m.fat}g</b><span>fat</span></div></div>
+ <p class="sub">Recomp: about 300 under your estimated burn of ${m.tdee} kcal, protein at 1 g per lb.</p>`:'<p class="sub">Fill in weight, height and age in Me to calculate macros.</p>'}</div>
+ <div class="card"><h2>Grocery budget · week of ${esc(wk)}</h2>
+ <div class="row"><label for="bud" style="margin:0">Weekly budget</label><input id="bud" type="number" inputmode="decimal" value="${esc(bud||'')}" placeholder="e.g. 120" style="max-width:140px"></div>
+ <p class="num" style="margin:10px 0 4px"><b>${money(spent)}</b> spent of ${money(bud)} · <b>${money(Math.max(0,bud-spent))}</b> left</p>
+ <div class="bar ${spent>bud&&bud?'warn':''}"><i style="width:${pct}%"></i></div>
+ <div class="row" style="margin-top:10px"><input id="spa" type="number" inputmode="decimal" placeholder="Receipt $" style="flex:1;min-width:100px"><input id="spn" placeholder="Store" style="flex:1;min-width:100px"><button class="btn" data-act="spend">Log trip</button></div>
+ <p class="sub">This budget and your grocery trips are kept in the shared finance record the finance app will read and set.</p></div>
+ <div class="card"><h2>This week's meal plan</h2>
+ <button class="btn blue big" data-act="meals" ${busy.meals||!m?'disabled':''}>${busy.meals?'Planning meals…':mp&&mp.week===wk?'Rebuild meal plan':'Build meal plan + grocery list'}</button>
+ ${!sample?'<p class="sub">Meal planning isn’t in this version.</p>':''}
+ ${mp?mealPlanHTML(mp):''}</div>`;
+}
+function mealPlanHTML(mp){
+ const groups={};(mp.groceries||[]).forEach((g,i)=>{(groups[g.section||'Other']=groups[g.section||'Other']||[]).push([g,i])});
+ return `<p class="sub">Week of ${esc(mp.week)} · est. groceries <b class="num">${money(mp.totalCost)}</b></p>
+ ${mp.prepDay?`<p><b>Prep:</b> ${esc(mp.prepDay)}</p>`:''}
+ ${(mp.meals||[]).map(x=>`<div class="check" style="display:block"><b>${esc(x.slot)}</b> · ${esc(x.name)} <span class="sub">(${esc(x.days||'')})</span><br><span class="sub num">${esc(x.kcal)} kcal · ${esc(x.protein)}P / ${esc(x.carbs)}C / ${esc(x.fat)}F</span>${x.how?`<br><span class="sub">${esc(x.how)}</span>`:''}</div>`).join('')}
+ <h3>Grocery list</h3>
+ ${Object.keys(groups).map(sec=>`<p class="sub" style="margin:10px 0 0"><b>${esc(sec)}</b></p>`+groups[sec].map(([g,i])=>`<label class="check ${g.got?'done':''}" style="margin:0;font-weight:400"><input type="checkbox" data-g="${i}" ${g.got?'checked':''}><span class="grow">${esc(g.item)} <span class="sub">${esc(g.qty||'')}</span></span><span class="num sub">${money(g.cost)}</span></label>`).join('')).join('')}
+ ${mp.notes?`<p class="sub">${esc(mp.notes)}</p>`:''}`;
+}
+async function buildMeals(){
+ const m=macros(st.profile);if(!m)return;
+ const bud=+st.finance.weeklyGroceryBudget||0;
+ busy.meals=true;renderMeals();
+ try{
+  const r=await askJSON(`Make a simple 7-day meal plan for one adult (${st.profile.sex}, ${st.profile.weight} lb) doing body recomposition who trains before work and again after work.
+Daily targets: ${m.kcal} kcal, ${m.protein} g protein, ${m.carbs} g carbs, ${m.fat} g fat.
+Weekly grocery budget: ${bud?'$'+bud:'not set, keep it economical'} (US grocery prices, e.g. H-E-B or Walmart).
+Food notes / dislikes / allergies: ${st.profile.food||'none given'}.
+ADHD friendly: few recipes, repeat them across days, batch-prep once (Sunday) plus one mid-week top-up, breakfast that is quick before the morning workout, a lunch that packs for work, a post-workout snack for the afternoon session.
+Each meal's macros are per serving; the day's meals together should land near the daily targets.
+Return ONLY JSON: {"prepDay":"one or two sentence prep plan","meals":[{"slot":"Breakfast","name":"","days":"Mon-Sun","kcal":0,"protein":0,"carbs":0,"fat":0,"how":"one sentence"}],"groceries":[{"item":"","qty":"","cost":0,"section":"Meat|Produce|Dairy & eggs|Pantry|Frozen|Other"}],"totalCost":0,"notes":"how it fits the budget, or what to change"}
+Keep totalCost at or under the budget; if that is impossible, get as close as you can and say so in notes.`,{modelTier:'default'});
+  if(!r||!Array.isArray(r.meals))throw new Error('No plan returned');
+  r.week=weekKey();r.totalCost=+r.totalCost||(r.groceries||[]).reduce((a,g)=>a+(+g.cost||0),0);
+  st.meals=r;save('meals',st.meals);
+ }catch(e){toast(e&&e.code==='rate_limited'?'Claude is busy, try again shortly':'Meal plan failed: '+(e&&e.message||'try again'))}
+ busy.meals=false;renderMeals();
+}
+
+/* ---------- Me ---------- */
+function renderMe(){
+ const p=st.profile;
+ $('#v-me').innerHTML=`<form class="card" id="pf"><h2>About you</h2>
+ <div class="grid3"><div><label for="p-weight">Weight (lb)</label><input id="p-weight" name="weight" type="number" inputmode="decimal" value="${esc(p.weight)}"></div>
+ <div><label for="p-ft">Height ft</label><input id="p-ft" name="ft" type="number" inputmode="numeric" value="${esc(p.ft)}"></div>
+ <div><label for="p-inch">in</label><input id="p-inch" name="inch" type="number" inputmode="numeric" value="${esc(p.inch)}"></div>
+ <div><label for="p-age">Age</label><input id="p-age" name="age" type="number" inputmode="numeric" value="${esc(p.age)}"></div>
+ <div><label for="p-sex">Sex</label><select id="p-sex" name="sex"><option value="male" ${p.sex==='male'?'selected':''}>Male</option><option value="female" ${p.sex==='female'?'selected':''}>Female</option></select></div>
+ <div style="grid-column:1/-1"><label for="p-exp">Experience</label><select id="p-exp" name="exp">${['beginner','intermediate','advanced'].map(x=>`<option value="${x}" ${p.exp===x?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></div></div>
+ <div class="grid2"><div><label for="p-gs">AM punch-in</label><input id="p-gs" name="gymStart" type="time" value="${esc(p.gymStart||'07:00')}"></div>
+ <div><label for="p-ps">PM punch-in</label><input id="p-ps" name="pmStart" type="time" value="${esc(p.pmStart||'18:00')}"></div></div>
+ <div class="grid2"><div><label for="p-am">AM minutes</label><input id="p-am" name="amMin" type="number" inputmode="numeric" value="${esc(p.amMin)}"></div>
+ <div><label for="p-pm">PM minutes</label><input id="p-pm" name="pmMin" type="number" inputmode="numeric" value="${esc(p.pmMin)}"></div></div>
+ <label for="p-inj">Injuries or things to avoid</label><input id="p-inj" name="injuries" value="${esc(p.injuries)}" placeholder="e.g. left shoulder, no overhead barbell">
+ <label for="p-food">Food likes, dislikes, allergies</label><textarea id="p-food" name="food" rows="2">${esc(p.food)}</textarea>
+ <button class="btn red big" style="margin-top:14px">Save</button></form>
+ <div class="card"><h2>Bible version</h2><label for="bv" style="margin-top:0">Verse at the top of Today</label><select id="bv">${Object.entries(BIBLES).map(([k,n])=>`<option value="${k}" ${(st.profile.bible||'bsb')===k?'selected':''}>${n}</option>`).join('')}</select><p class="sub" style="margin-bottom:0">The NIV is copyrighted, so that option shows the reference with a button that opens the verse on Bible Gateway.</p></div>
+ <div class="card"><h2>Style</h2><p class="sub" style="margin-top:0">Changes the look on this phone and your other devices.</p>
+ <div class="styles">${STYLES.map(x=>`<button class="sw ${(st.profile.style||'plate')===x.id?'on':''}" data-act="style" data-id="${x.id}" style="background:${x.bg};color:${x.ink}" aria-pressed="${(st.profile.style||'plate')===x.id}"><i>${x.c.map(c=>`<span style="background:${c}"></span>`).join('')}</i><b style="font-family:${x.f},sans-serif">${x.name}</b><small>${x.note}</small></button>`).join('')}</div></div>
+ <div class="card"><h2>Coach voice</h2><p class="sub" style="margin-top:0">Beeps at the end of each rest. ${tts?'Voice can also read out each exercise.':'Spoken cues are not offered in this browser; beeps still work.'}</p>
+ ${tts?`<label class="check" style="font-weight:400"><input type="checkbox" id="vo" ${voice?'checked':''}> Read exercises out loud</label>`:''}</div>
+ <p class="sub">${db&&uid?'Saved privately to your Claude account, so phone and computer stay in sync.':'Saving on this device only.'}</p>`;
+}
+
+/* ---------- run (time clock) ---------- */
+function syncRun(v){if(!(db&&uid))return;clearTimeout(syncRun.h);const b={run:v?JSON.parse(JSON.stringify(v)):null,at:Date.now()};if(b.run)delete b.run.shuffling;syncRun.h=setTimeout(()=>save('liverun',b),v?300:0)}
+async function restoreRun(){try{const lr=await load('liverun');
+ if(lr&&lr.at&&(!run||!run.saved||lr.at>run.saved+1000)){const r=lr.run;run=r&&r.start&&Date.now()-r.start<12*3600e3?r:null;try{localStorage.setItem('pi_run',JSON.stringify(run))}catch(e){}}
+ else if(run&&(!lr||!lr.at||run.saved>lr.at))syncRun(run);}catch(e){}}
+let run=lsGet('run');
+function beep(n=2){try{actx=actx||new AudioContext();for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);const t=actx.currentTime+i*.28;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.24)}}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function say(t){if(voice&&tts)tts.speak(t).catch(()=>{})}
+function startRun(slot){
+ if(run){if(run.slot===slot){run.hidden=false;lsSet('run',run);renderRun()}else toast('Finish or end the workout that’s running first');return}
+ const plan=st.plan[slot];if(!plan)return;
+ try{actx=actx||new AudioContext()}catch(e){}
+ run={hidden:false,slot,plan:JSON.parse(JSON.stringify(plan)),start:Date.now(),i:0,phase:'check',ck:{sleep:'',sore:[]},restEnd:0,log:plan.exercises.map(e=>({name:e.name,start:0,end:0,sets:[]})),w:plan.exercises[0].weight,r:parseInt(plan.exercises[0].reps)||10};
+ lsSet('run',run);renderRun();
+}
+function cur(){return run.plan.exercises[run.i]}
+function pendingList(){return run.plan.exercises.map((x,i)=>({x,i})).filter(({x,i})=>!x.skipped&&!(run.log[i]&&run.log[i].sets.length))}
+function nextPending(from){const p=pendingList().filter(o=>o.i>from);if(p.length)return p[0].i;const q=pendingList().filter(o=>o.i!==from);return q.length?q[0].i:-1}
+function setEx(i){run.i=i;run.phase='ready';run.note='';const e=cur();if(e){run.w=e.weight;run.r=parseInt(e.reps)||10;say('Next: '+e.name+', '+e.sets+' sets of '+e.reps)}lsSet('run',run);renderRun()}
+function afterSet(e,L){if(L.sets.length>=e.sets){L.end=Date.now();run.phase='exdone';beep(1)}else if(e.restSec>0){run.phase='rest';run.restEnd=Date.now()+e.restSec*1000}else run.phase='work'}
+function act(a){
+ const e=cur(),L=run.log[run.i];
+ if(a==='exstart'){L.start=Date.now();run.phase='work'}
+ else if(a==='set'){L.sets.push({weight:run.w,reps:run.r,at:Date.now()});
+  if(e.find)run.phase='feel';else afterSet(e,L)}
+ else if(a.startsWith('feel-')){const f=a.slice(5),last=L.sets[L.sets.length-1];if(last){last.feel=f;const step=Math.max(5,r5(last.weight*.1));
+   if(last.weight>0){if(f==='easy')run.w=last.weight+step;else if(f==='hard')run.w=Math.max(0,last.weight-step);else run.w=last.weight}
+   run.note=last.weight>0?(f==='easy'?'Felt easy, going up to '+run.w+' lb':f==='hard'?'Felt hard, dropping to '+run.w+' lb':'Right weight, staying at '+run.w+' lb'):''}
+  afterSet(e,L)}
+ else if(a==='extra'){e.sets++;L.end=0;run.phase='work'}
+ else if(a==='undo'){L.sets.pop();run.phase='work';L.end=0}
+ else if(a==='skiprest'){run.phase='work'}
+ else if(a==='next'){if(!L.end&&L.start)L.end=Date.now();if(run.i<run.plan.exercises.length-1)return setEx(run.i+1);run.phase='done'}
+ else if(a==='skip'){e.skipped=true;const nx=nextPending(run.i);if(nx>=0)return setEx(nx);run.phase='done'}
+ else if(a==='later'){const n=run.plan.exercises.length;if(n-run.i>1){const [ex]=run.plan.exercises.splice(run.i,1),[lg]=run.log.splice(run.i,1);ex.later=true;run.plan.exercises.push(ex);run.log.push(lg);toast(ex.name+' moved to the end');return setEx(run.i)}toast('It’s the last one left. Wait for it, or skip for good.')}
+ else if(a.startsWith('goto-')){const g=+a.slice(5);if(run.plan.exercises[g])return setEx(g)}
+ else if(a==='wreset'){run.w=e.weight}
+ else if(a==='wd'||a==='wu'){run.w=Math.max(0,run.w+(a==='wu'?5:-5))}
+ else if(a==='rd'||a==='ru'){run.r=Math.max(0,run.r+(a==='ru'?1:-1))}
+ else if(a==='finish')return finishRun();
+ else if(a==='cancel'){if(run.phase!=='confirm'){run.prev=run.phase;run.phase='confirm'}}
+ else if(a.startsWith('ck-sleep-')){run.ck.sleep=a.slice(9)}
+ else if(a.startsWith('ck-sore-')){const z=a.slice(8),ss=run.ck.sore;const k=ss.indexOf(z);if(z==='none')run.ck.sore=[];else if(k>=0)ss.splice(k,1);else ss.push(z)}
+ else if(a==='ck-go'){applyCheck();run.phase='pray'}
+ else if(a==='amen'){run.phase='ready';run.start=Date.now();say('Punched in. First up, '+e.name)}
+ else if(a==='shuffle'){shuffleRest();return}
+ else if(a.startsWith('swap-')){shuffleRest(+a.slice(5));return}
+ else if(a==='hide'){run.hidden=true;lsSet('run',run);renderRun();renderToday();scrollTo(0,0);return}
+ else if(a==='keep'){run.phase=run.prev||'work'}
+ else if(a==='discard'){run=null;lsSet('run',null);$('#run').classList.remove('on');return}
+ lsSet('run',run);renderRun();
+}
+function applyCheck(){
+ const ck=run.ck,notes=[];let ex=run.plan.exercises.map((e,i)=>({e,l:run.log[i]}));
+ if(ck.sore.length){const keep=ex.filter(({e})=>![...areasOf(e.name)].some(a=>ck.sore.includes(a)));
+  const cut=ex.length-keep.length;if(cut&&keep.length){ex=keep;notes.push('Skipped '+cut+' exercise'+(cut>1?'s':'')+' for sore '+ck.sore.join(', '))}}
+ if(ck.sleep==='rough'){ex.forEach(({e})=>{if(e.weight>0)e.weight=Math.max(5,r5(e.weight*.9));e.sets=Math.max(2,e.sets-1)});notes.push('Rough sleep: weights down 10%, one less set')}
+ run.plan.exercises=ex.map(x=>x.e);run.log=ex.map(x=>x.l);
+ const e=run.plan.exercises[0];if(e){run.w=e.weight;run.r=parseInt(e.reps)||10}
+ run.cknote=notes.join(' · ');
+}
+async function shuffleRest(only){
+ if(!run||run.shuffling)return;
+ const idx=(only!=null?[only]:pendingList().map(o=>o.i)).filter(i=>run.plan.exercises[i]);
+ if(!idx.length){toast('Nothing left to shuffle');return}
+ const keep=run.plan.exercises.filter((x,i)=>!idx.includes(i)),left=idx.length,olds=idx.map(i=>run.plan.exercises[i].name);
+ const minLeft=Math.max(10,Math.round((run.plan.minutes||60)-(Date.now()-run.start)/60000));
+ run.shuffling=true;renderRun();renderToday();let fresh=null;
+ if(sample){try{const r=await askJSON(`Swap exercises in a gym session${left===1?' because the equipment is taken':''}. Keep these (do not repeat them): ${keep.map(e=>e.name).join(', ')||'none'}. Replace these with DIFFERENT exercises that hit the same muscles: ${olds.join(', ')}${left===1?' (use different equipment than the original)':''}.
+Session focus: ${run.plan.focus||run.plan.title}. Give exactly ${left} exercise${left>1?'s':''} that fit about ${minLeft} minutes total.
+Equipment available: ${eqList()||'standard commercial gym'}. ${({machines:'Machines and cables only.',free:'Free weights only.'})[st.plan.equip]||''}
+Known working weights in lb: ${JSON.stringify(st.gym.weights)}. Client: ${st.profile.weight||'?'} lb, ${st.profile.exp}, injuries: ${st.profile.injuries||'none'}. ${inCalib()?'Calibration week: conservative weights, 3 sets of 10-12, set "find": true.':''}
+Stay in the same gym section as the exercise being replaced so he doesn't walk across the gym, and give each a "zone" (Legs, Abs, Back, Upper, Cardio, Free weights). Short names, cue under 10 words. Return ONLY JSON: {"exercises":[{"name":"","equipment":"","zone":"","sets":3,"reps":"10-12","weight":0,"restSec":75,"cue":"","find":false}]}`,{modelTier:'default'});
+  fresh=(r.exercises||[]).slice(0,left).map(e=>({name:String(e.name||'Exercise'),equipment:String(e.equipment||''),zone:String(e.zone||''),sets:Math.max(1,Math.min(6,+e.sets||3)),reps:String(e.reps||'10'),weight:+e.weight||st.gym.weights[e.name]||0,restSec:Math.max(0,+e.restSec||60),cue:String(e.cue||''),find:inCalib()||!!e.find||!(+e.weight||st.gym.weights[e.name])}));}catch(e){fresh=null}}
+ run.shuffling=false;
+ if(!fresh||fresh.length<left){toast(sample?'Couldn’t get new exercises. Try again.':'Swapping isn’t in this version');renderRun();renderToday();return}
+ idx.forEach((i,k)=>{run.plan.exercises[i]=fresh[k];run.log[i]={name:fresh[k].name,start:0,end:0,sets:[]}});
+ toast(left===1?'Swapped for '+fresh[0].name:'Swapped '+left+' exercises');
+ const p=st.plan[run.slot];if(p){p.exercises=run.plan.exercises.map(e=>Object.assign({},e,{later:undefined,skipped:undefined}));save('plan-'+today(),st.plan)}
+ if(run.phase==='done'||idx.includes(run.i))setEx(idx.includes(run.i)?run.i:idx[0]);else{lsSet('run',run);renderRun()}
+ renderToday();preload();
+}
+function finishRun(){
+ const end=Date.now(),ex=run.log.filter(l=>l.sets.length);
+ const s={date:ymd(new Date(run.start)),slot:run.slot,focus:run.plan.focus||run.plan.title,start:run.start,end,check:run.ck||null,exercises:ex.map(l=>({name:l.name,start:l.start,end:l.end||end,sets:l.sets.map(x=>Object.assign({weight:x.weight,reps:x.reps},x.feel?{feel:x.feel}:{}))}))};
+ st.history.sessions.push(s);if(st.history.sessions.length>150)st.history.sessions=st.history.sessions.slice(-150);save('history',st.history);
+ const pickW=l=>{const ss=l.sets.filter(x=>x.weight>0);if(!ss.length)return 0;const rt=ss.filter(x=>x.feel==='right');if(rt.length)return rt[rt.length-1].weight;const ez=ss.filter(x=>x.feel==='easy');if(ez.length)return Math.max(...ez.map(x=>x.weight))+5;const nf=ss.filter(x=>!x.feel);if(nf.length)return Math.max(...nf.map(x=>x.weight));return Math.max(5,Math.min(...ss.map(x=>x.weight))-5)};
+ let ch=false;ex.forEach(l=>{const w=pickW(l);if(w>0&&st.gym.weights[l.name]!==w){st.gym.weights[l.name]=w;ch=true}});if(ch)save('gym',st.gym);
+ say('Punched out. Nice work.');
+ run=null;lsSet('run',null);$('#run').classList.remove('on');renderToday();renderGym();
+ toast('Punched out · '+Math.round((end-s.start)/60000)+' min');
+}
+function renderRun(){
+ const R=$('#run'),rb=$('#resume');if(!run){R.classList.remove('on');rb.classList.remove('on');return}
+ if(run.hidden){R.classList.remove('on');rb.classList.add('on');const ex=run.plan.exercises[run.i];rb.innerHTML=`<div class="grow"><b>Workout running · <span class="num" id="rbt">${mmss(Date.now()-run.start)}</span></b><div class="sub">${run.phase==='rest'?'Resting':ex?esc(ex.name):'Almost done'}</div></div><button class="btn red" data-act="resume">Back to workout</button>`;return}
+ rb.classList.remove('on');R.classList.add('on');
+ const e=cur(),L=run.log[run.i],n=run.plan.exercises.length,next=run.plan.exercises[run.i+1];
+ const min=run.plan.minutes||(run.slot==='am'?st.profile.amMin:st.profile.pmMin);
+ let main='';
+ if(run.phase==='check'){const ck=run.ck,sl=[['great','Great'],['ok','OK'],['rough','Rough']],so=['chest','shoulders','back','arms','legs','core'];
+  main=`<div class="exname" style="font-size:26px">Quick check-in</div><p class="sub" style="margin:0">How did you sleep?</p><div class="chips">${sl.map(([k,n])=>`<button class="chip ${ck.sleep===k?'on':''}" data-r="ck-sleep-${k}">${n}</button>`).join('')}</div>
+  <p class="sub" style="margin:0">Anything sore?</p><div class="chips"><button class="chip ${!ck.sore.length?'on':''}" data-r="ck-sore-none">Nothing</button>${so.map(z=>`<button class="chip ${ck.sore.includes(z)?'on':''}" data-r="ck-sore-${z}">${z[0].toUpperCase()+z.slice(1)}</button>`).join('')}</div>
+  <button class="btn red big" data-r="ck-go">Next</button>`}
+ else if(run.phase==='pray')main=`${run.cknote?`<p style="font-weight:700;margin:4px 0 0">${esc(run.cknote)}</p>`:''}<div class="exname" style="font-size:26px">Before you start</div><p class="pray">${esc(PRAYERS[run.slot]||PRAYERS.am)}</p><button class="btn red big" data-r="amen">Amen · Let’s go</button>`;
+ else if(run.phase==='confirm')main=`<div class="exname">End without saving?</div><p class="sub">Your sets from this workout will be thrown out. To keep them, tap Punch out instead.</p><button class="btn big" data-r="keep">Keep going</button><div style="height:10px"></div><button class="btn red big" data-r="finish">Punch out and save</button><div style="height:10px"></div><button class="btn ghost big" data-r="discard">Discard workout</button>`;
+ else if(run.phase==='done'){const pend=pendingList();main=pend.length?`<div class="exname">Not done yet</div><p class="sub" style="margin:0 0 8px">Tap one to go back to it. Skipped exercises don’t count against you.</p>${pend.map(({x,i})=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px"><button class="btn ghost big" data-r="goto-${i}" style="text-align:left">${esc(x.name)}<span class="sub" style="font-size:14px;display:block;font-weight:400">${esc(x.sets)} × ${esc(x.reps)}${x.weight?' · '+esc(x.weight)+' lb':''}</span></button><button class="btn ghost" data-r="swap-${i}" ${run.shuffling?'disabled':''} style="min-width:76px">Swap</button></div>`).join('')}<button class="btn blue big" data-r="shuffle" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle all of these'}</button><div style="height:14px"></div>`:'';main+=`<div class="exname">${pend.length?'Or wrap it up':'All exercises done'}</div>${run.plan.finisher?`<p>${esc(run.plan.finisher)}</p>`:''}<button class="btn red big" data-r="finish">Punch out</button>`}
+ else{
+  const dots=`<div class="dots" aria-label="${L.sets.length} of ${e.sets} sets done">${Array.from({length:e.sets},(_,k)=>`<i class="${k<L.sets.length?'f':''}"></i>`).join('')}</div>`;
+  main=`<div class="sub">Exercise ${run.i+1} of ${n}${e.zone?' · <b>'+esc(e.zone)+' section</b>':''}${e.equipment?' · '+esc(e.equipment):''}</div>
+  <div class="exname">${esc(e.name)}</div>
+  <div class="num" style="font-size:18px;font-weight:600">${esc(e.sets)} × ${esc(e.reps)}${e.weight?' @ '+esc(e.weight)+' lb':''}</div>${e.find?'<div class="sub">Finding your weight: start light, the app adjusts each set</div>':''}${(()=>{const pl=platesFor(run.w,loadKind(e.name,e.equipment));return pl?`<div class="plates">${pl}</div>`:''})()}
+  ${e.cue?`<p class="sub" style="margin:4px 0">${esc(e.cue)}</p>`:''}<button class="btn ghost" data-act="howto" data-name="${esc(e.name)}" data-eq="${esc(e.equipment||'')}" style="margin:6px 0 2px;min-height:44px;display:inline-flex;align-items:center;gap:8px">${PLAY}How to do this</button>${dots}`;
+  if(run.phase==='ready')main+=`${e.weight||run.w?`<div style="max-width:260px;margin-bottom:12px"><div><label for="wIn">Weight (lb)</label><div class="step"><button data-r="wd" aria-label="Less weight">−</button><input id="wIn" class="num wbox" type="number" inputmode="decimal" step="2.5" value="${esc(run.w)}" aria-label="Weight in pounds"><button data-r="wu" aria-label="More weight">+</button></div>${run.w!==e.weight&&e.weight?`<div class="sub" style="font-size:13px;margin-top:4px">Suggested ${esc(e.weight)} lb · <button class="how" data-r="wreset" style="padding:0;min-height:0">use it</button></div>`:''}</div></div>`:''}<button class="btn blue big" data-r="exstart">Start exercise</button><div class="row" style="margin-top:10px"><button class="btn ghost" data-r="swap-${run.i}" ${run.shuffling?'disabled':''}>${run.shuffling?'Swapping…':'Swap for something else'}</button><button class="btn ghost" data-r="later">Taken · come back later</button><button class="btn ghost" data-r="skip">Skip for good</button></div>`;
+  else if(run.phase==='feel')main+=`<div class="exname" style="font-size:26px">How did that set feel?</div><p class="sub" style="margin:0 0 10px">${esc(L.sets[L.sets.length-1].weight)} lb × ${esc(L.sets[L.sets.length-1].reps)}</p><button class="btn big" data-r="feel-easy" style="background:var(--grn);color:#fff">Easy · could do 4+ more</button><div style="height:10px"></div><button class="btn blue big" data-r="feel-right">Just right · 2 or 3 left</button><div style="height:10px"></div><button class="btn red big" data-r="feel-hard">Too hard · barely made it</button>`;
+  else if(run.phase==='rest')main+=`${run.note?`<p style="margin:6px 0 0;font-weight:700">${esc(run.note)}</p>`:''}<p class="sub" style="margin:6px 0 0">Rest. Next: set ${L.sets.length+1}${e.weight||run.w?' at '+esc(run.w)+' lb':''}</p><div class="clock rest" id="rc">${mmss(run.restEnd-Date.now())}</div><button class="btn ghost big" data-r="skiprest" style="margin-top:10px">Skip rest</button>`;
+  else if(run.phase==='exdone')main+=`<p><span class="pill ok">Done in ${mmss(L.end-L.start)}</span></p>${e.find&&L.sets.length&&L.sets[L.sets.length-1].feel==='easy'?`<p class="sub">Last set felt easy. One more set at ${esc(run.w)} lb finds your real weight.</p><button class="btn blue big" data-r="extra">Try one heavier set</button><div style="height:8px"></div>`:''}<button class="btn red big" data-r="next">${next?'Next: '+esc(next.name):'Finish up'}</button><div style="height:8px"></div><button class="btn ghost" data-r="undo">Undo last set</button>`;
+  else main+=`<p class="sub" style="margin:6px 0 4px">Set ${L.sets.length+1} of ${e.sets} · this exercise <span class="num" id="ec">${mmss(Date.now()-L.start)}</span></p>
+  <div class="grid2"><div><label for="wIn">Weight (lb)</label><div class="step"><button data-r="wd" aria-label="Less weight">−</button><input id="wIn" class="num wbox" type="number" inputmode="decimal" step="2.5" value="${esc(run.w)}" aria-label="Weight in pounds"><button data-r="wu" aria-label="More weight">+</button></div>${run.w!==e.weight&&e.weight?`<div class="sub" style="font-size:13px;margin-top:4px">Suggested ${esc(e.weight)} lb · <button class="how" data-r="wreset" style="padding:0;min-height:0">use it</button></div>`:''}</div>
+  <div><label>Reps</label><div class="step"><button data-r="rd" aria-label="Fewer reps">−</button><output class="num">${esc(run.r)}</output><button data-r="ru" aria-label="More reps">+</button></div></div></div>
+  <button class="btn red big" data-r="set" style="margin-top:14px">Set done</button>
+  <div class="row" style="margin-top:8px">${L.sets.length?'<button class="btn ghost" data-r="undo">Undo set</button>':''}<button class="btn ghost" data-r="next">Move on</button></div>`;
+ }
+ R.innerHTML=`<div class="row"><button class="btn ghost" data-r="hide" aria-label="Back to home" style="padding:0 14px">‹ Home</button><div class="grow"><b>${run.slot==='am'?'Morning':'Afternoon'} · ${esc(run.plan.title)}</b><div class="sub">Punched in ${esc(hm(run.start))}</div></div><button class="btn ghost" data-r="cancel">End</button></div>
+ <div class="clock" id="tc" style="margin-top:10px">${mmss(Date.now()-run.start)}</div>
+ <div class="bar" id="tb" style="margin:8px 0 4px"><i style="width:0"></i></div><div class="sub" id="tl"></div>
+ <div style="margin-top:8px">${main}</div>
+ ${['ready','work','rest','exdone'].includes(run.phase)?`<div style="margin-top:auto;padding-top:16px">${next?`<p class="sub" style="margin:0 0 8px">Up next: ${esc(next.name)}${next.zone&&next.zone!==e.zone?' · <b>move to '+esc(next.zone)+' section</b>':next.zone?' · same section':''}</p>`:''}${run.i<run.plan.exercises.length-1||!L.sets.length?`<button class="btn ghost" data-r="shuffle" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle what’s left'}</button>`:''}</div>`:''}`;
+ tick();
+}
+function tick(){
+ if(!run)return;
+ const min=run.plan.minutes||(run.slot==='am'?st.profile.amMin:st.profile.pmMin),el=Date.now()-run.start;
+ const rbt=$('#rbt');if(rbt)rbt.textContent=mmss(el);
+ const tc=$('#tc');if(tc){tc.textContent=mmss(el);tc.classList.toggle('over',el>min*60000)}
+ const tb=$('#tb');if(tb){tb.firstChild.style.width=Math.min(100,el/(min*600))+'%';tb.classList.toggle('warn',el>min*60000)}
+ const tl=$('#tl');if(tl){const done=run.i/run.plan.exercises.length,time=el/(min*60000);tl.textContent=Math.max(0,Math.round(min-el/60000))+' min left · '+(time>done+.15?'a bit behind, keep rests tight':'on pace')}
+ const ec=$('#ec');if(ec&&run.log[run.i].start)ec.textContent=mmss(Date.now()-run.log[run.i].start);
+ if(run.phase==='rest'){const left=run.restEnd-Date.now(),rc=$('#rc');if(rc)rc.textContent=mmss(left);if(left<=0){run.phase='work';beep(2);say('Rest over. Set '+(run.log[run.i].sets.length+1));lsSet('run',run);renderRun()}}
+}
+setInterval(tick,250);
+const hc=()=>{const e=$('#hclock');if(e)e.textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'')};hc();setInterval(hc,10000);
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('button');if(!t)return;
+ if(t.dataset.tab){document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.tab));scrollTo(0,0);return}
+ if(t.dataset.r){act(t.dataset.r);return}
+ const a=t.dataset.act;if(!a)return;
+ if(a==='equip')setEquip(t.dataset.v);
+ else if(a==='pmwhere')setPmWhere(t.dataset.v);
+ else if(a==='shuffle'){if(run&&run.slot===t.dataset.slot)shuffleRest();else buildPlan(t.dataset.slot)}
+ else if(a==='resume'){if(run){run.hidden=false;lsSet('run',run);renderRun()}}
+ else if(a==='verse'){verseShift++;renderToday()}
+ else if(a==='short')shortPlan(t.dataset.slot);
+ else if(a==='bodylog')logBody();
+ else if(a==='wrapplan')planNextWeek();
+ else if(a==='gowrap'){document.querySelector('[data-tab=prog]').click()}
+ else if(a==='howto')openHow(t.dataset.name,t.dataset.eq);
+ else if(a==='closehow')$('#how').classList.remove('on');
+ else if(a==='build')buildPlan(t.dataset.slot);
+ else if(a==='start')startRun(t.dataset.slot);
+ else if(a==='scan')scan();
+ else if(a==='addeq'){const v=$('#neq').value.trim();if(v){st.gym.equipment.push({name:v,type:'added by hand'});save('gym',st.gym);renderGym()}}
+ else if(a==='deleq'){st.gym.equipment.splice(+t.dataset.i,1);save('gym',st.gym);renderGym()}
+ else if(a==='addw'){const k=$('#nwn').value.trim(),v=+$('#nwv').value;if(k){st.gym.weights[k]=v||0;save('gym',st.gym);renderGym()}}
+ else if(a==='delw'){delete st.gym.weights[t.dataset.k];save('gym',st.gym);renderGym()}
+ else if(a==='meals')buildMeals();
+ else if(a==='style'){st.profile.style=t.dataset.id;applyStyle(st.profile.style);save('profile',st.profile);renderAll();toast('Style: '+(STYLES.find(x=>x.id===st.profile.style)||{}).name)}
+ else if(a==='spend'){const v=+$('#spa').value;if(v>0){st.finance.spends.push({week:weekKey(),date:today(),amount:v,note:$('#spn').value.trim()||'Groceries',category:'Groceries'});st.finance.spends=st.finance.spends.slice(-200);save('finance',st.finance);renderMeals();toast('Logged '+money(v))}}
+});
+$('#how').addEventListener('click',ev=>{if(ev.target.id==='how')$('#how').classList.remove('on')});
+document.addEventListener('change',ev=>{
+ const t=ev.target;
+ if(t.id==='ph'){photos=[...t.files];$('#phn').textContent=photos.length+' photo(s) ready'}
+ else if(t.dataset.w!==undefined){st.gym.weights[t.dataset.w]=+t.value||0;save('gym',st.gym)}
+ else if(t.dataset.z!==undefined){const q=st.gym.equipment[+t.dataset.z];if(q){q.zone=t.value;save('gym',st.gym);toast(q.name+' → '+(t.value||'no section'))}}
+ else if(t.id==='bud'){st.finance.weeklyGroceryBudget=+t.value||0;save('finance',st.finance);renderMeals()}
+ else if(t.dataset.g!==undefined&&st.meals){st.meals.groceries[+t.dataset.g].got=t.checked;save('meals',st.meals);t.closest('.check').classList.toggle('done',t.checked)}
+ else if(t.id==='vo'){voice=t.checked;lsSet('voice',voice)}
+ else if(t.id==='pex'){renderProg.ex=t.value;renderProg()}
+ else if(t.id==='pph'&&t.files[0]){addPhoto(t.files[0])}
+ else if(t.id==='wIn'&&run){const v=+t.value;if(v>=0&&v<2000){run.w=Math.round(v*2)/2;lsSet('run',run);renderRun()}}
+ else if(t.id==='bv'){st.profile.bible=t.value;save('profile',st.profile);renderToday();toast('Bible: '+BIBLES[t.value])}
+});
+document.addEventListener('submit',ev=>{
+ if(ev.target.id!=='pf')return;ev.preventDefault();
+ const fd=new FormData(ev.target);for(const [k,v] of fd)st.profile[k]=['amMin','pmMin'].includes(k)?(+v||0):String(v);
+ save('profile',st.profile);toast('Saved');renderAll();
+});
+
+let body={log:[]},photoIdx={dates:[]},photoCache={},wrapNote='';
+function lineSVG(pts,unit){
+ if(pts.length<2)return `<p class="sub">${pts.length?'One entry so far. The chart starts after the second.':'No entries yet.'}</p>`;
+ const ys=pts.map(p=>p.y),lo=Math.min(...ys),hi=Math.max(...ys),pad=(hi-lo)||5,W=320,H=140,y0=lo-pad*.15,y1=hi+pad*.15;
+ const X=i=>16+i*(W-32)/(pts.length-1),Y=v=>H-22-(v-y0)/(y1-y0)*(H-40);
+ const d=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.y).toFixed(1)).join(' ');
+ return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart from ${esc(pts[0].y)} to ${esc(pts[pts.length-1].y)} ${unit}"><path d="${d}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3.5" fill="var(--red)"/>`).join('')}
+ <text x="16" y="${H-4}" font-size="11" fill="var(--mute)">${esc(pts[0].x.slice(5))}</text><text x="${W-16}" y="${H-4}" font-size="11" fill="var(--mute)" text-anchor="end">${esc(pts[pts.length-1].x.slice(5))}</text>
+ <text x="${X(ys.indexOf(hi)).toFixed(1)}" y="${(Y(hi)-8).toFixed(1)}" font-size="12" font-weight="700" fill="var(--ink)" text-anchor="middle">${esc(hi)} ${unit}</text></svg>`;
+}
+function exerciseSeries(name){const out=[];st.history.sessions.forEach(s=>s.exercises.forEach(e=>{if(e.name===name){const w=Math.max(0,...e.sets.map(x=>x.weight||0));if(w>0)out.push({x:s.date,y:w})}}));return out}
+function weekWrap(){
+ const wk=weekKey(),ss=st.history.sessions.filter(s=>s.date>=wk),before=st.history.sessions.filter(s=>s.date<wk);
+ const mins=Math.round(ss.reduce((a,s)=>a+(s.end-s.start),0)/60000),days=new Set(ss.map(s=>s.date)).size;
+ const best={};before.forEach(s=>s.exercises.forEach(e=>{const w=Math.max(0,...e.sets.map(x=>x.weight||0));best[e.name]=Math.max(best[e.name]||0,w)}));
+ const ups=[];const seen={};ss.forEach(s=>s.exercises.forEach(e=>{const w=Math.max(0,...e.sets.map(x=>x.weight||0));seen[e.name]=Math.max(seen[e.name]||0,w)}));
+ Object.entries(seen).forEach(([n,w])=>{if(best[n]&&w>best[n])ups.push(`${n}: ${best[n]} → ${w} lb`)});
+ const fin=st.finance,spent=fin.spends.filter(x=>x.week===wk).reduce((a,x)=>a+(+x.amount||0),0),bud=+fin.weeklyGroceryBudget||0;
+ const bl=body.log.filter(x=>x.date>=wk),prev=body.log.filter(x=>x.date<wk).slice(-1)[0],bw=bl.length?bl[bl.length-1]:null;
+ return {ss,mins,days,ups,spent,bud,bw,prev,newEx:Object.keys(seen).filter(n=>!best[n]).length};
+}
+function renderProg(){
+ const W=weekWrap(),names=[...new Set(st.history.sessions.flatMap(s=>s.exercises.map(e=>e.name)))].sort();
+ const sel=renderProg.ex&&names.includes(renderProg.ex)?renderProg.ex:names[0];
+ const bpts=body.log.slice(-20).map(x=>({x:x.date,y:x.lb}));
+ $('#v-prog').innerHTML=`<div class="card wrap"><h2>${new Date().getDay()===5?'Friday wrap-up':'This week so far'}</h2>
+ <ul style="margin:6px 0;padding-left:20px">
+ <li><b>${W.ss.length}</b> workout${W.ss.length===1?'':'s'} on <b>${W.days}</b> day${W.days===1?'':'s'} · ${W.mins} min</li>
+ <li>${W.ups.length?'Weight went up on: '+W.ups.map(esc).join('; '):W.newEx?`${W.newEx} new exercise${W.newEx>1?'s':''} with starting weights set`:'No weight increases yet this week'}</li>
+ <li>Groceries: ${money(W.spent)}${W.bud?' of '+money(W.bud)+(W.spent>W.bud?' (over)':' · '+money(W.bud-W.spent)+' left'):' (no budget set)'}</li>
+ <li>Body weight: ${W.bw?esc(W.bw.lb)+' lb'+(W.prev?` (${(W.bw.lb-W.prev.lb>0?'+':'')+(Math.round((W.bw.lb-W.prev.lb)*10)/10)} since last week)`:''):'not logged this week'}</li></ul>
+ ${wrapNote?`<p style="white-space:pre-line;margin:8px 0 0">${esc(wrapNote)}</p>`:''}
+ ${sample?`<button class="btn blue" data-act="wrapplan" ${busy.wrap?'disabled':''} style="margin-top:8px">${busy.wrap?'Thinking…':'Plan next week'}</button>`:''}</div>
+ <div class="card"><h2>Body weight</h2><div class="row"><input id="bwv" type="number" inputmode="decimal" placeholder="lb" style="flex:1;min-width:90px"><button class="btn" data-act="bodylog">Log</button></div>
+ ${lineSVG(bpts,'lb')}<p class="sub" style="margin:0">Weigh in once a week, same day and time. Logging also updates your macros.</p></div>
+ <div class="card"><h2>Lift progress</h2>${names.length?`<select id="pex" aria-label="Exercise">${names.map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('')}</select>${lineSVG(exerciseSeries(sel),'lb')}`:'<p class="sub">Finish a workout and your lifts show up here.</p>'}</div>
+ <div class="card"><h2>Progress photos</h2>${db?`<input type="file" id="pph" accept="image/*" capture="user" aria-label="Add progress photo"><div class="photos">${photoIdx.dates.slice(-9).reverse().map(d=>photoCache[d]?`<figure><img src="${photoCache[d]}" alt="Progress photo ${esc(d)}"><figcaption>${esc(d)}</figcaption></figure>`:`<figure><div class="fwait" style="height:120px">…</div><figcaption>${esc(d)}</figcaption></figure>`).join('')}</div><p class="sub">Private to your account. One a week, same spot and lighting.</p>`:'<p class="sub">Progress photos aren’t in this version.</p>'}</div>`;
+ photoIdx.dates.slice(-9).forEach(d=>{if(!photoCache[d]&&db&&uid){photoCache[d]='';db.doc('data/users/'+uid+'/photo-'+d).get().then(sn=>{if(sn.exists){photoCache[d]=sn.data().img;renderProg()}}).catch(()=>{})}});
+}
+function logBody(){const v=+$('#bwv').value;if(!(v>50&&v<700)){toast('Enter your weight in lb');return}
+ body.log=body.log.filter(x=>x.date!==today());body.log.push({date:today(),lb:v});body.log=body.log.slice(-200);save('body',body);
+ st.profile.weight=String(v);save('profile',st.profile);renderProg();renderMeals();toast('Logged '+v+' lb')}
+async function addPhoto(f){
+ if(!(db&&uid))return;try{const b=await (async()=>{const img=await createImageBitmap(f);const sc=Math.min(1,720/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)})();
+ const d=today();await db.doc('data/users/'+uid+'/photo-'+d).set({date:d,img:b});photoCache[d]=b;if(!photoIdx.dates.includes(d))photoIdx.dates.push(d);save('photos',photoIdx);renderProg();toast('Photo saved')}catch(e){toast('Could not save photo')}}
+async function planNextWeek(){
+ if(!sample)return;busy.wrap=true;renderProg();const W=weekWrap();
+ try{const r=await sample(`Write a short, encouraging weekly wrap-up and plan for a man doing two gym sessions a day around a physical job (ADHD, body recomposition goal, Christian, likes direct talk). This week: ${W.ss.length} workouts on ${W.days} days, ${W.mins} minutes. Weight increases: ${W.ups.join('; ')||'none'}. Check-ins (sleep/sore): ${JSON.stringify(W.ss.map(s=>s.check).filter(Boolean))}. Groceries ${W.spent} of budget ${W.bud}. Body weight ${W.bw?W.bw.lb:'not logged'} (previous ${W.prev?W.prev.lb:'n/a'}).
+Give: one line on what went well, one line on what to fix, and 3 short bullet goals for next week. Plain text, under 90 words, no headings.`,{modelTier:'default'});wrapNote=r.text||''}
+ catch(e){toast('Could not plan right now')}busy.wrap=false;renderProg()}
+function renderAll(){renderToday();renderGym();renderMeals();renderProg();renderMe()}
+async function init(){
+ voice=!!lsGet('voice');applyStyle(lsGet('style')||'plate');
+ for(const k of ['profile','gym','finance','meals','history'])Object.assign(st,{[k]:Object.assign(Array.isArray(st[k])?[]:{},st[k],lsGet(k)||{})});
+ st.meals=lsGet('meals');howto=lsGet('howto')||{};body=lsGet('body')||{log:[]};photoIdx=lsGet('photos')||{dates:[]};st.plan=lsGet('plan-'+today())||{};st.planDate=today();
+ renderAll();if(run)renderRun();
+ const timer=setTimeout(()=>{$('#sync').textContent='Saving on this phone (account not reachable)'},10000);
+ const [d,u,s,t]=await Promise.all([use('db'),use('user'),use('sample'),use('tts')]);
+ clearTimeout(timer);
+ sample=s;tts=t;
+ if(d&&u){try{uid=await u.id()}catch(e){uid=null}}
+ db=uid?d:null;
+ if(db){
+  const keys=['profile','gym','finance','meals','history','plan-'+today(),'howto','body','photos'];
+  const vals=await Promise.all(keys.map(load));
+  keys.forEach((k,i)=>{const v=vals[i];if(!v)return;
+   if(k==='howto')howto=v;else if(k==='body')body=Object.assign({log:[]},v);else if(k==='photos')photoIdx=Object.assign({dates:[]},v);else if(k.startsWith('plan-'))st.plan=v;else if(k==='meals')st.meals=v;else st[k]=Object.assign(st[k],v)});
+  st.gym.equipment=st.gym.equipment||[];st.gym.weights=st.gym.weights||{};st.finance.spends=st.finance.spends||[];st.history.sessions=st.history.sessions||[];
+ }
+ if(db)await restoreRun();
+ if(st.profile.style)applyStyle(st.profile.style);
+ $('#sync').textContent=db?'':'Saved on this phone';
+ st.planDate=today();
+ renderAll();if(run)renderRun();
+ autoDaily();preload();
+}
+init();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
