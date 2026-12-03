@@ -148,6 +148,7 @@ details.wu{font-size:14px;color:var(--mute);margin-top:6px}details.wu summary{cu
 .wk i{display:grid;grid-template-rows:1fr 1fr;height:34px;border-radius:8px;overflow:hidden;border:2px solid var(--line);margin-bottom:3px}
 .wk i b{display:block}.wk i b.on{background:var(--red)}.wk i b.on2{background:var(--blue)}
 .wk div.today i{border-color:var(--ink)}
+.wk i b.sk{background:repeating-linear-gradient(-45deg,var(--mute) 0 3px,transparent 3px 7px)}
 .streak{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:700 15px var(--head);text-transform:var(--case)}
 .streak b{font-size:22px;color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
@@ -245,6 +246,30 @@ function save(k,v){
  markDirty(k,true);
  chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc('data/users/'+uid+'/'+k).set(body)).then(()=>markDirty(k,false)).catch(e=>{if(navigator.onLine)toast(e&&e.code==='quota_exceeded'?'Storage full: clear old history':'Couldn’t back up, kept on this phone')});
 }
+/* ---------- AI on the website: Ken's shared Claude connection ---------- */
+const AI_URL='https://ken-ai-di1.pages.dev/api/ai';
+async function blobB64(b){const bm=await createImageBitmap(b);const sc=Math.min(1,1568/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return{media_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}
+const webSample=Object.assign(async(input,o={})=>{
+ const list=o.images?(o.images.length!=null?[...o.images]:[o.images]):[];const images=await Promise.all(list.slice(0,4).map(blobB64));
+ const prompt=typeof input==='string'?input:input.map(m=>(m.role==='assistant'?'Assistant: ':'')+m.content).join('\n\n');
+ let r;try{r=await fetch(AI_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({app:'punch-in',prompt,images,tier:o.modelTier==='quick'?'quick':o.modelTier==='complex'?'complex':'default',max_tokens:6000}),signal:o.signal})}
+ catch(e){throw{code:e&&e.name==='AbortError'?'cancelled':'upstream_error',message:'Could not reach the AI'}}
+ if(r.status===503)throw{code:'not_granted',message:'AI is not set up yet'};if(r.status===429)throw{code:'rate_limited',message:'Daily AI limit reached, try again tomorrow'};if(!r.ok)throw{code:'upstream_error',message:'AI error, try again'};
+ const j=await r.json();if(o.onText)try{o.onText({text:j.text,delta:j.text})}catch(e){}return{text:j.text,truncated:j.stop==='max_tokens'}},
+ {limits:async()=>({images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp','image/gif']}})});
+/* ---------- Move my data between copies (Claude version <-> website) ---------- */
+const MOVE_KEYS=()=>['profile','gym','finance','meals','history','howto','body','plan-'+today()];
+document.addEventListener('click',async e=>{const id=e.target&&e.target.id;
+ if(id==='mvcopy'){const out={app:'punch-in',v:1,at:Date.now()};for(const k of MOVE_KEYS()){try{const v=await load(k);if(v!=null)out[k]=v}catch(err){}}
+  try{await navigator.clipboard.writeText(JSON.stringify(out));toast('Copied. Paste it into the other copy of Punch In.')}catch(err){const t=document.getElementById('mvtext');if(t){t.value=JSON.stringify(out);t.select();toast('Select all and copy the text in the box')}}}
+ if(id==='mvload'){const t=document.getElementById('mvtext');let d;try{d=JSON.parse(t.value)}catch(err){toast('That isn\'t Punch In data');return}
+  if(!d||d.app!=='punch-in'){toast('That isn\'t Punch In data');return}let n=0;
+  for(const [k,v] of Object.entries(d)){if(['app','v','at'].includes(k)||v==null)continue;
+   if(k==='howto')howto=v;else if(k==='body')body=Object.assign({log:[]},v);else if(k.startsWith('plan-')){if(k==='plan-'+today())st.plan=v}else if(k==='meals')st.meals=v;else if(['profile','gym','finance','history'].includes(k))st[k]=Object.assign(Array.isArray(v)?[]:{},v);else continue;
+   save(k,v);n++}
+  st.gym.equipment=st.gym.equipment||[];st.gym.weights=st.gym.weights||{};st.finance.spends=st.finance.spends||[];st.history.sessions=st.history.sessions||[];
+  t.value='';renderAll();toast(n?'Moved '+n+' sections over. Your workouts are here now.':'Nothing to move')}});
+const moveCard=()=>`<div class="card"><h2>Move my data</h2><p class="sub" style="margin-top:0">Moving between the Claude version and the website? Tap Copy in the old one, then paste here and tap Load. Progress photos stay where they are.</p><div class="row"><button class="btn ghost" id="mvcopy" type="button">Copy my data</button></div><label for="mvtext">Paste data from your other copy</label><textarea id="mvtext" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="btn blue" id="mvload" type="button">Load it here</button></div></div>`;
 async function askJSON(input,opts){
  if(!sample)throw new Error('AI is not available in this view');
  let v;
@@ -358,16 +383,33 @@ async function setEquip(v){
  toast('Rebuilding with '+(v==='free'?'free weights':v==='machines'?'machines':'a mix')+'…');
  for(const sl of todo){delete st.plan[sl];await buildPlan(sl,true)}preload();
 }
+const SKIPN={plans:'Plans',sick:'Sick',rest:'Rest day'};const skipOpen={};
+function skipOf(slot,d){return (st.history.skips||[]).find(x=>x.date===(d||today())&&x.slot===slot)}
+function doneOf(slot){return st.history.sessions.some(x=>x.date===today()&&x.slot===slot)}
+function skipSlots(slots,why){st.history.skips=(st.history.skips||[]).filter(x=>!(x.date===today()&&slots.includes(x.slot)));
+ slots.forEach(sl=>st.history.skips.push({date:today(),slot:sl,reason:why}));st.history.skips=st.history.skips.slice(-300);
+ slots.forEach(sl=>skipOpen[sl]=false);save('history',st.history);renderToday();
+ toast(why==='sick'?'Sick day logged. Rest up, your streak is safe.':(slots.length>1?'Today':slots[0]==='am'?'Morning':'Afternoon')+' skipped. Your streak is safe.')}
+function unskip(slot){st.history.skips=(st.history.skips||[]).filter(x=>!(x.date===today()&&x.slot===slot));save('history',st.history);renderToday();toast('Back on the schedule')}
+function skipUI(slot){
+ if(doneOf(slot)||(run&&run.slot===slot))return '';
+ const s=skipOf(slot);
+ if(s)return `<p style="margin:10px 0 0"><span class="pill">Skipped · ${esc(SKIPN[s.reason]||s.reason)}</span> <button class="how" data-act="unskip" data-slot="${slot}">Undo</button></p>`;
+ if(skipOpen[slot])return `<div style="margin-top:10px"><div class="sub" style="font-weight:700">Skip this ${slot==='am'?'morning':'afternoon'} because…</div><div class="chips" style="margin:6px 0 0">${Object.entries(SKIPN).map(([k,n])=>`<button class="chip" data-act="skip" data-slot="${slot}" data-why="${k}">${n}</button>`).join('')}<button class="chip" data-act="skipopen" data-slot="${slot}">Cancel</button></div></div>`;
+ return `<div class="row" style="margin-top:8px"><button class="btn ghost" data-act="skipopen" data-slot="${slot}">Skip ${slot==='am'?'morning':'afternoon'}</button></div>`}
+function dayOffBar(){const left=['am','pm'].filter(sl=>!doneOf(sl)&&!skipOf(sl)&&!(run&&run.slot===sl));if(!left.length)return '';
+ return `<div class="card" style="padding:10px 14px"><div class="sub" style="font-weight:700">Taking today off?</div><div class="chips" style="margin:6px 0 0">${Object.entries(SKIPN).map(([k,n])=>`<button class="chip" data-act="dayoff" data-why="${k}">${k==='sick'?'Sick day':k==='plans'?'Plans today':'Rest day'}</button>`).join('')}</div></div>`}
 function weekStrip(){
  const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
  const by={};st.history.sessions.forEach(x=>{(by[x.date]=by[x.date]||{})[x.slot]=1});
+ const sk={};(st.history.skips||[]).forEach(x=>{(sk[x.date]=sk[x.date]||{})[x.slot]=x.reason});
  const cells=[];for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dayKey(d),h=by[k]||{};
-  cells.push(`<div class="${k===today()?'today':''}"><i><b class="${h.am?'on':''}"></b><b class="${h.pm?'on2':''}"></b></i>${'MTWTFSS'[i]}</div>`)}
+  cells.push(`<div class="${k===today()?'today':''}"><i><b class="${h.am?'on':(sk[k]||{}).am?'sk':''}"></b><b class="${h.pm?'on2':(sk[k]||{}).pm?'sk':''}"></b></i>${'MTWTFSS'[i]}</div>`)}
  // weekday streak
  let n=0;const c=new Date();c.setHours(0,0,0,0);if(!by[today()])c.setDate(c.getDate()-1);
- for(let g=0;g<400;g++){const wd=c.getDay();if(wd===0||wd===6){c.setDate(c.getDate()-1);continue}if(by[dayKey(c)]){n++;c.setDate(c.getDate()-1)}else break}
+ for(let g=0;g<400;g++){const wd=c.getDay();if(wd===0||wd===6){c.setDate(c.getDate()-1);continue}if(by[dayKey(c)]){n++;c.setDate(c.getDate()-1)}else if(sk[dayKey(c)]){c.setDate(c.getDate()-1)}else break}
  const hit=Object.keys(by).filter(k=>k>=weekKey()).length;
- return `<div class="card" style="padding:12px 14px"><div class="streak"><span>${n?`<b>${n}</b> day streak`:'Start your streak today'}</span><span class="sub">${hit} day${hit===1?'':'s'} this week</span></div><div class="wk" aria-label="This week: top half morning, bottom half afternoon">${cells.join('')}</div><div class="sub" style="font-size:13px">Top = morning · bottom = afternoon · weekends don't break the streak</div></div>`;
+ return `<div class="card" style="padding:12px 14px"><div class="streak"><span>${n?`<b>${n}</b> day streak`:'Start your streak today'}</span><span class="sub">${hit} day${hit===1?'':'s'} this week</span></div><div class="wk" aria-label="This week: top half morning, bottom half afternoon">${cells.join('')}</div><div class="sub" style="font-size:13px">Top = morning · bottom = afternoon · striped = skipped · weekends and skips don't break the streak</div></div>`;
 }
 function loadKind(name,equip){const n=(name+' '+(equip||'')).toLowerCase();
  if(/dumbbell|\bdb\b/.test(n))return 'db';
@@ -419,7 +461,7 @@ function slotInfo(slot){
 }
 const buildBtn=(slot,name,cls='btn blue big')=>`<button class="${cls}" data-act="build" data-slot="${slot}">Build ${name.toLowerCase()} workout</button>`;
 const doneTag=d=>d?`<p><span class="pill ok">Punched out ${esc(hm(d.end))} · ${Math.round((d.end-d.start)/60000)} min</span></p>`:'';
-const extras=(slot,plan)=>`${plan.warmup&&plan.warmup.length||plan.finisher?`<details class="wu"><summary>Warm-up and finisher</summary>${plan.warmup&&plan.warmup.length?'<p>Warm-up: '+esc(plan.warmup.join(' · '))+'</p>':''}${plan.finisher?'<p>Finish: '+esc(plan.finisher)+'</p>':''}</details>`:''}<div class="row" style="margin-top:8px">${run&&run.slot===slot?`<button class="btn ghost" data-act="shuffle" data-slot="${slot}" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle what’s left'}</button>`:`<button class="btn ghost" data-act="shuffle" data-slot="${slot}">Shuffle exercises</button>`}<button class="btn ghost" data-act="short" data-slot="${slot}">${plan.full?'Back to full workout':'Short on time · 30 min'}</button><button class="btn ghost" data-act="build" data-slot="${slot}">New plan</button></div>`;
+const extras=(slot,plan)=>skipUI(slot)+`${plan.warmup&&plan.warmup.length||plan.finisher?`<details class="wu"><summary>Warm-up and finisher</summary>${plan.warmup&&plan.warmup.length?'<p>Warm-up: '+esc(plan.warmup.join(' · '))+'</p>':''}${plan.finisher?'<p>Finish: '+esc(plan.finisher)+'</p>':''}</details>`:''}<div class="row" style="margin-top:8px">${run&&run.slot===slot?`<button class="btn ghost" data-act="shuffle" data-slot="${slot}" ${run.shuffling?'disabled':''}>${run.shuffling?'Shuffling…':'Shuffle what’s left'}</button>`:`<button class="btn ghost" data-act="shuffle" data-slot="${slot}">Shuffle exercises</button>`}<button class="btn ghost" data-act="short" data-slot="${slot}">${plan.full?'Back to full workout':'Short on time · 30 min'}</button><button class="btn ghost" data-act="build" data-slot="${slot}">New plan</button></div>`;
 function slotCard(slot){
  const {plan,min,doneS,wsT,gymT,name}=slotInfo(slot),L=layout();
  if(L==='plate'){
@@ -441,9 +483,9 @@ function slotCard(slot){
 }
 function calmToday(){
  const am=slotInfo('am'),pm=slotInfo('pm');
- const slot=!am.doneS?'am':!pm.doneS?'pm':null,other=slot==='am'?'pm':'am';
+ const slot=!am.doneS&&!skipOf('am')?'am':!pm.doneS&&!skipOf('pm')?'pm':null,other=slot==='am'?'pm':'am';
  let big;
- if(!slot)big=`<div class="calm-big"><div class="calm-name">Both workouts done.</div><p class="sub">${doneTag(am.doneS)}${doneTag(pm.doneS)}</p><button class="btn ghost" data-act="start" data-slot="pm">Do afternoon again</button></div>`;
+ if(!slot)big=`<div class="calm-big"><div class="calm-name">${skipOf('am')||skipOf('pm')?'That’s it for today.':'Both workouts done.'}</div>${skipUI('am')}${skipUI('pm')}<p class="sub">${doneTag(am.doneS)}${doneTag(pm.doneS)}</p><button class="btn ghost" data-act="start" data-slot="pm">Do afternoon again</button></div>`;
  else{
   const I=slotInfo(slot),plan=I.plan;
   if(busy[slot])big=`<div class="calm-big"><p class="busy">Building your ${I.name.toLowerCase()} workout…</p></div>`;
@@ -459,7 +501,7 @@ function calmToday(){
  }
  const O=slotInfo(other);
  const banner=slot?`<div class="calm-banner"><b>${O.name}, ${esc(O.min)} min:</b> ${O.plan?esc(O.plan.exercises.map(x=>x.name).slice(0,4).join(', ')):'not built yet'} ${O.plan?'':`<button class="btn ghost" data-act="build" data-slot="${other}" style="margin-top:8px;width:100%">Build it</button>`}</div>`:'';
- return big+banner;
+ return (slot==='pm'&&skipOf('am')?skipUI('am'):'')+big+banner;
 }
 function tcRows(slot){
  const I=slotInfo(slot),plan=I.plan;if(!plan)return '';
@@ -481,7 +523,7 @@ function renderToday(){
  const wk=st.history.sessions.filter(s=>s.date>=weekKey());
  const cd=calibDay(),calBan=st.profile.startDate&&cd<=7?`<div class="card" style="border-left:6px solid var(--red)"><b>Week 1: finding your weights · day ${cd} of 7</b><p class="sub" style="margin:4px 0 0">Weights start light on purpose. After each set, tap how it felt and the next set adjusts. What feels right gets saved as your working weight.</p></div>`:'';
  const setup=calBan+(!st.profile.weight?`<div class="card"><b>Start in Me:</b> add your weight, height and age so workouts and macros fit you. Then scan your gym in Gym.</div>`:'');
- const card=`<h3>Time card</h3>${hist.length?hist.map(s=>`<div class="check"><span class="grow"><b>${esc(s.date)}</b> ${s.slot==='am'?'AM':'PM'} · ${esc(s.focus||'')}</span><span class="num sub">${esc(hm(s.start))}–${esc(hm(s.end))} · ${Math.round((s.end-s.start)/60000)} min</span></div>`).join(''):'<p class="sub">Finished workouts show here with punch-in and punch-out times.</p>'}`;
+ const card=''&&`<h3>Time card</h3>${hist.length?hist.map(s=>`<div class="check"><span class="grow"><b>${esc(s.date)}</b> ${s.slot==='am'?'AM':'PM'} · ${esc(s.focus||'')}</span><span class="num sub">${esc(hm(s.start))}–${esc(hm(s.end))} · ${Math.round((s.end-s.start)/60000)} min</span></div>`).join(''):'<p class="sub">Finished workouts show here with punch-in and punch-out times.</p>'}`;
  const stats=`${wk.length} session${wk.length===1?'':'s'} this week · ${Math.round(wk.reduce((a,s)=>a+(s.end-s.start),0)/60000)} min trained`;
  let html;
  if(L==='calm')html=`<div class="sub" style="margin-top:14px">${DAYS[d.getDay()]}, ${d.toLocaleDateString([],{month:'long',day:'numeric'})}</div><h2 class="calm-h">One thing next.</h2>${setup}${calmToday()}${card}`;
@@ -489,7 +531,7 @@ function renderToday(){
  else if(L==='shop')html=`<div class="sub" style="margin:6px 0 2px">${DAYS[d.getDay()].slice(0,3)} ${d.toLocaleDateString([],{month:'short',day:'numeric'})} · ${stats}</div>${setup}${slotCard('am')}${slotCard('pm')}${card}`;
  else html=`<h2 style="margin-top:12px">${DAYS[d.getDay()]}, ${d.toLocaleDateString([],{month:'long',day:'numeric'})}</h2><p class="sub" style="margin:0">${stats}</p>${setup}${slotCard('am')}${slotCard('pm')}${card}`;
  const fri=new Date().getDay()===5?`<div class="card" style="border-left:6px solid var(--blue)"><b>Friday wrap-up is ready</b><p class="sub" style="margin:4px 0 8px">See your week: workouts, weight gains, groceries vs budget.</p><button class="btn blue" data-act="gowrap">Open wrap-up</button></div>`:'';
- $('#v-today').innerHTML=verseHTML()+weekStrip()+equipBar()+fri+html;
+ $('#v-today').innerHTML=verseHTML()+weekStrip()+dayOffBar()+equipBar()+fri+html;
 }
 
 /* ---------- how-to ---------- */
@@ -818,7 +860,7 @@ function renderMe(){
  <label for="p-food">Food likes, dislikes, allergies</label><textarea id="p-food" name="food" rows="2">${esc(p.food)}</textarea>
  <button class="btn red big" style="margin-top:14px">Save</button></form>
  <div class="card"><h2>Bible version</h2><label for="bv" style="margin-top:0">Verse at the top of Today</label><select id="bv">${Object.entries(BIBLES).map(([k,n])=>`<option value="${k}" ${(st.profile.bible||'bsb')===k?'selected':''}>${n}</option>`).join('')}</select><p class="sub" style="margin-bottom:0">The NIV is copyrighted, so that option shows the reference with a button that opens the verse on Bible Gateway.</p></div>
- <div class="card"><h2>Style</h2><p class="sub" style="margin-top:0">Changes the look on this phone and your other devices.</p>
+ ${moveCard()}<div class="card"><h2>Style</h2><p class="sub" style="margin-top:0">Changes the look on this phone and your other devices.</p>
  <div class="styles">${STYLES.map(x=>`<button class="sw ${(st.profile.style||'plate')===x.id?'on':''}" data-act="style" data-id="${x.id}" style="background:${x.bg};color:${x.ink}" aria-pressed="${(st.profile.style||'plate')===x.id}"><i>${x.c.map(c=>`<span style="background:${c}"></span>`).join('')}</i><b style="font-family:${x.f},sans-serif">${x.name}</b><small>${x.note}</small></button>`).join('')}</div></div>
  <div class="card"><h2>Coach voice</h2><p class="sub" style="margin-top:0">Beeps at the end of each rest. ${tts?'Voice can also read out each exercise.':'Spoken cues are not offered in this browser; beeps still work.'}</p>
  ${tts?`<label class="check" style="font-weight:400"><input type="checkbox" id="vo" ${voice?'checked':''}> Read exercises out loud</label>`:''}</div>
@@ -987,6 +1029,10 @@ document.addEventListener('click',ev=>{
  if(t.dataset.r){act(t.dataset.r);return}
  const a=t.dataset.act;if(!a)return;
  if(a==='equip')setEquip(t.dataset.v);
+ else if(a==='skipopen'){skipOpen[t.dataset.slot]=!skipOpen[t.dataset.slot];renderToday()}
+ else if(a==='skip')skipSlots([t.dataset.slot],t.dataset.why);
+ else if(a==='unskip')unskip(t.dataset.slot);
+ else if(a==='dayoff')skipSlots(['am','pm'].filter(sl=>!doneOf(sl)&&!(run&&run.slot===sl)),t.dataset.why);
  else if(a==='setbud'){st.finance.weeklyGroceryBudget=+t.dataset.v;save('finance',st.finance);renderMeals();toast('Weekly grocery budget set to $'+t.dataset.v)}
  else if(a==='signin')showAuth();
  else if(a==='signout'){sb.auth.signOut().finally(()=>{try{localStorage.removeItem('pi_noacct')}catch(e){}location.reload()})}
@@ -1110,6 +1156,7 @@ async function init(){
  const [d,u,s,t]=await Promise.all([use('db'),use('user'),use('sample'),use('tts')]);
  clearTimeout(timer);
  sample=s;tts=t;
+ if(!window.claude){if(!sample)sample=webSample;if(!tts&&'speechSynthesis' in window)tts={speak:t=>new Promise(res=>{try{const u=new SpeechSynthesisUtterance(t);u.onend=res;u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){res()}})}}
  if(d&&u){try{uid=await u.id()}catch(e){uid=null}}
  db=uid?d:null;
  if(!db&&!window.claude&&window.supabase&&window.PI_SB&&!/^__/.test(PI_SB.url)){
